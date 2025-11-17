@@ -1,0 +1,338 @@
+● fatBoySlim
+    State: running
+    Units: 695 loaded (incl. loaded aliases)
+     Jobs: 0 queued
+   Failed: 0 units
+    Since: Sat 2025-11-15 18:08:48 GMT; 2h 5min ago
+  systemd: 257.9-0ubuntu2
+  Tainted: unmerged-bin
+   CGroup: /
+           ├─init.scope
+           │ └─1 /sbin/init splash
+           ├─system.slice
+           │ ├─ModemManager.service
+           │ │ └─1694 /usr/sbin/ModemManager
+           │ ├─NetworkManager.service
+           │ │ └─1495 /usr/sbin/NetworkManager --no-daemon
+           │ ├─accounts-daemon.service
+           │ │ └─1394 /usr/libexec/accounts-daemon
+           │ ├─apache2.service
+           │ │ ├─2137 /usr/sbin/apache2 -k start
+           │ │ ├─2144 /usr/sbin/apache2 -k start
+           │ │ └─2145 /usr/sbin/apache2 -k start
+           │ ├─avahi-daemon.service
+           │ │ ├─1354 "avahi-daemon: running [fatBoySlim.local]"
+           │ │ └─1461 "avahi-daemon: chroot helper"
+           │ ├─bluetooth.service
+           │ │ └─1355 /usr/libexec/bluetooth/bluetoothd
+           │ ├─colord.service
+           │ │ └─2130 /usr/libexec/colord
+           │ ├─cron.service
+           │ │ └─1396 /usr/sbin/cron -f -P
+           │ ├─dbus.service
+           │ │ └─1356 @dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+           │ ├─fwupd.service
+           │ │ └─8284 /usr/libexec/fwupd/fwupd
+           │ ├─gdm.service
+           │ │ └─2291 /usr/sbin/gdm3
+           │ ├─packagekit.service
+           │ │ └─39249 /usr/libexec/packagekitd
+           │ ├─polkit.service
+           │ │ └─1385 /usr/lib/polkit-1/polkitd --no-debug --log-level=notice
+           │ ├─power-profiles-daemon.service
+           │ │ └─2925 /usr/libexec/power-profiles-daemon
+           │ ├─rsyslog.service
+           │ │ └─1608 /usr/sbin/rsyslogd -n -iNONE
+           │ ├─rtkit-daemon.service
+           │ │ └─2393 /usr/libexec/rtkit-daemon
+           │ ├─snapd.service
+           │ │ └─1391 /snap/snapd/current/usr/lib/snapd/snapd
+           │ ├─switcheroo-control.service
+           │ │ └─1398 /usr/libexec/switcheroo-control
+           │ ├─system-cups.slice
+           │ │ ├─cups-browsed.service
+           │ │ │ └─2331 /usr/sbin/cups-browsed
+           │ │ └─cups.service
+           │ │   ├─2098 /usr/sbin/cupsd -l
+           │ │   └─2240 /usr/lib/cups/notifier/dbus dbus://
+           │ ├─system-postgresql.slice
+           │ │ └─postgresql@17-main.service
+           │ │   ├─39116 /usr/lib/postgresql/17/bin/postgres -D /var/lib/postgresql/17/main -c config_file=/etc/postgresql/17/main/postgresql.conf
+           │ │   ├─39117 "postgres: 17/main: checkpointer "
+           │ │   ├─39118 "postgres: 17/main: background writer "
+           │ │   ├─39120 "postgres: 17/main: walwriter "
+           │ │   ├─39121 "postgres: 17/main: autovacuum launcher "
+           │ │   └─39122 "postgres: 17/main: logical replication launcher "
+           │ ├─systemd-journald.service
+           │ │ └─452 /usr/lib/systemd/systemd-journald
+           │ ├─systemd-logind.service
+           │ │ └─1407 /usr/lib/systemd/systemd-logind
+           │ ├─systemd-oomd.service
+           │ │ └─487 /usr/lib/systemd/systemd-oomd
+           │ ├─systemd-resolved.service
+           │ │ └─520 /usr/lib/systemd/systemd-resolved
+           │ ├─systemd-timesyncd.service
+           │ │ └─488 /usr/lib/systemd/systemd-timesyncd
+           │ ├─systemd-udevd.service
+           │ │ └─udev
+           │ │   └─494 /usr/lib/systemd/systemd-udevd
+           │ ├─udisks2.service
+           │ │ └─1410 /usr/libexec/udisks2/udisksd
+           │ ├─unattended-upgrades.service
+           │ │ └─2101 /usr/bin/python3 /usr/share/unattended-upgrades/unattended-upgrade-shutdown --wait-for-signal
+           │ ├─upower.service
+           │ │ └─2643 /usr/libexec/upowerd
+           │ └─wpa_supplicant.service
+           │   └─1501 /usr/sbin/wpa_supplicant -u -s -O "DIR=/run/wpa_supplicant GROUP=netdev"
+           └─user.slice
+             └─user-1000.slice
+               ├─session-2.scope
+               │ ├─2953 "gdm-session-worker [pam/gdm-password]"
+               │ ├─3117 /usr/libexec/gdm-wayland-session "env GNOME_SHELL_SESSION_MODE=ubuntu /usr/bin/gnome-session --session=ubuntu"
+               │ └─3122 /usr/libexec/gnome-session-init-worker ubuntu
+               └─user@1000.service
+                 ├─app.slice
+                 │ ├─app-com.google.Chrome-12761.scope
+                 │ │ ├─12761 /opt/google/chrome/chrome
+                 │ │ └─13982 "/opt/google/chrome/chrome --type=utility --utility-sub-type=audio.mojom.AudioService --lang=en-GB --service-sandbox-type=none --render-node-override=/dev/dri/renderD128 --crashpad-handler-pid=12769 --enable-crash-reporter=a7890c39-2f82-4acb-91c1-c4e50c797f99, --change-stack-guard-on-fork=enable --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,1282675084356036900,14892301325988418811,524288 --field-trial-handle=3,i,8360596559632955648,3686618564266654323,262144 --disable-features=EyeDropper --variations-seed-version=20251030-010048.816000 --trace-process-track-uuid=3190709042534382434"
+                 │ ├─app-gnome-google\x2dchrome-12761.scope
+                 │ │ ├─12769 /opt/google/chrome/chrome_crashpad_handler --monitor-self --monitor-self-annotation=ptype=crashpad-handler "--database=/home/james/.config/google-chrome/Crash Reports" --metrics-dir=/home/james/.config/google-chrome --url=https://clients2.google.com/cr/report --annotation=channel= "--annotation=lsb-release=Ubuntu 25.10" --annotation=plat=Linux --annotation=prod=Chrome_Linux --annotation=ver=142.0.7444.134 --initial-client-fd=5 --shared-client-connection
+                 │ │ ├─12771 /opt/google/chrome/chrome_crashpad_handler --no-periodic-tasks --monitor-self-annotation=ptype=crashpad-handler "--database=/home/james/.config/google-chrome/Crash Reports" --url=https://clients2.google.com/cr/report --annotation=channel= "--annotation=lsb-release=Ubuntu 25.10" --annotation=plat=Linux --annotation=prod=Chrome_Linux --annotation=ver=142.0.7444.134 --initial-client-fd=4 --shared-client-connection
+                 │ │ ├─12777 "/opt/google/chrome/chrome --type=zygote --no-zygote-sandbox --crashpad-handler-pid=12769 --enable-crash-reporter=a7890c39-2f82-4acb-91c1-c4e50c797f99, --change-stack-guard-on-fork=enable"
+                 │ │ ├─12778 "/opt/google/chrome/chrome --type=zygote --crashpad-handler-pid=12769 --enable-crash-reporter=a7890c39-2f82-4acb-91c1-c4e50c797f99, --change-stack-guard-on-fork=enable"
+                 │ │ ├─12780 "/opt/google/chrome/chrome --type=zygote --crashpad-handler-pid=12769 --enable-crash-reporter=a7890c39-2f82-4acb-91c1-c4e50c797f99, --change-stack-guard-on-fork=enable"
+                 │ │ ├─12823 "/opt/google/chrome/chrome --type=gpu-process --ozone-platform=wayland --render-node-override=/dev/dri/renderD128 --crashpad-handler-pid=12769 --enable-crash-reporter=a7890c39-2f82-4acb-91c1-c4e50c797f99, --change-stack-guard-on-fork=enable --gpu-preferences=UAAAAAAAAAAgAAAEAAAAAAAAAAAAAGAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYAAAAAAAAABgAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAgAAAAAAAAA --shared-files --metrics-shmem-handle=4,i,11763366031369729741,9024841735721591195,262144 --field-trial-handle=3,i,8360596559632955648,3686618564266654323,262144 --disable-features=EyeDropper --variations-seed-version=20251030-010048.816000 --trace-process-track-uuid=3190708988185955192"
+                 │ │ ├─12826 "/opt/google/chrome/chrome --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-GB --service-sandbox-type=none --render-node-override=/dev/dri/renderD128 --crashpad-handler-pid=12769 --enable-crash-reporter=a7890c39-2f82-4acb-91c1-c4e50c797f99, --change-stack-guard-on-fork=enable --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,17252031474633614551,13753850351912817041,524288 --field-trial-handle=3,i,8360596559632955648,3686618564266654323,262144 --disable-features=EyeDropper --variations-seed-version=20251030-010048.816000 --trace-process-track-uuid=3190708989122997041"
+                 │ │ ├─12838 "/opt/google/chrome/chrome --type=utility --utility-sub-type=storage.mojom.StorageService --lang=en-GB --service-sandbox-type=utility --render-node-override=/dev/dri/renderD128 --crashpad-handler-pid=12769 --enable-crash-reporter=a7890c39-2f82-4acb-91c1-c4e50c797f99, --change-stack-guard-on-fork=enable --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,5983818083571611812,14421429059388553105,524288 --field-trial-handle=3,i,8360596559632955648,3686618564266654323,262144 --disable-features=EyeDropper --variations-seed-version=20251030-010048.816000 --trace-process-track-uuid=3190708990060038890"
+                 │ │ ├─13034 "/opt/google/chrome/chrome --type=renderer --crashpad-handler-pid=12769 --enable-crash-reporter=a7890c39-2f82-4acb-91c1-c4e50c797f99, --extension-process --origin-trial-disabled-features=CanvasTextNg|WebAssemblyCustomDescriptors --change-stack-guard-on-fork=enable --ozone-platform=wayland --lang=en-GB --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=11 --time-ticks-at-unix-epoch=-1763230129476225 --launch-time-ticks=1929995034 --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,6579126140145044393,3733779368489697544,2097152 --field-trial-handle=3,i,8360596559632955648,3686618564266654323,262144 --disable-features=EyeDropper --variations-seed-version=20251030-010048.816000 --trace-process-track-uuid=3190708996619331833"
+                 │ │ ├─13441 "/opt/google/chrome/chrome --type=renderer --crashpad-handler-pid=12769 --enable-crash-reporter=a7890c39-2f82-4acb-91c1-c4e50c797f99, --extension-process --origin-trial-disabled-features=CanvasTextNg|WebAssemblyCustomDescriptors --change-stack-guard-on-fork=enable --ozone-platform=wayland --lang=en-GB --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=32 --time-ticks-at-unix-epoch=-1763230129476225 --launch-time-ticks=2191566573 --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,12216330345666078120,14904895378324644103,2097152 --field-trial-handle=3,i,8360596559632955648,3686618564266654323,262144 --disable-features=EyeDropper --variations-seed-version=20251030-010048.816000 --trace-process-track-uuid=3190709016297210662"
+                 │ │ ├─13449 "/opt/google/chrome/chrome --type=renderer --crashpad-handler-pid=12769 --enable-crash-reporter=a7890c39-2f82-4acb-91c1-c4e50c797f99, --origin-trial-disabled-features=CanvasTextNg|WebAssemblyCustomDescriptors --change-stack-guard-on-fork=enable --ozone-platform=wayland --lang=en-GB --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=33 --time-ticks-at-unix-epoch=-1763230129476225 --launch-time-ticks=2191582820 --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,11811994392777250466,6099503188985573381,2097152 --field-trial-handle=3,i,8360596559632955648,3686618564266654323,262144 --disable-features=EyeDropper --variations-seed-version=20251030-010048.816000 --trace-process-track-uuid=3190709017234252511"
+                 │ │ ├─14220 "/opt/google/chrome/chrome --type=renderer --crashpad-handler-pid=12769 --enable-crash-reporter=a7890c39-2f82-4acb-91c1-c4e50c797f99, --origin-trial-disabled-features=CanvasTextNg|WebAssemblyCustomDescriptors --change-stack-guard-on-fork=enable --ozone-platform=wayland --lang=en-GB --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=70 --time-ticks-at-unix-epoch=-1763230129476225 --launch-time-ticks=2287314074 --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,13914500471526435571,17668219327744273327,2097152 --field-trial-handle=3,i,8360596559632955648,3686618564266654323,262144 --disable-features=EyeDropper --variations-seed-version=20251030-010048.816000 --trace-process-track-uuid=3190709051904800924"
+                 │ │ ├─14238 "/opt/google/chrome/chrome --type=renderer --crashpad-handler-pid=12769 --enable-crash-reporter=a7890c39-2f82-4acb-91c1-c4e50c797f99, --origin-trial-disabled-features=CanvasTextNg|WebAssemblyCustomDescriptors --change-stack-guard-on-fork=enable --ozone-platform=wayland --lang=en-GB --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=71 --time-ticks-at-unix-epoch=-1763230129476225 --launch-time-ticks=2288378212 --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,18420060725252246574,17028283140582204423,2097152 --field-trial-handle=3,i,8360596559632955648,3686618564266654323,262144 --disable-features=EyeDropper --variations-seed-version=20251030-010048.816000 --trace-process-track-uuid=3190709052841842773"
+                 │ │ ├─14265 "/opt/google/chrome/chrome --type=renderer --crashpad-handler-pid=12769 --enable-crash-reporter=a7890c39-2f82-4acb-91c1-c4e50c797f99, --origin-trial-disabled-features=CanvasTextNg|WebAssemblyCustomDescriptors --change-stack-guard-on-fork=enable --ozone-platform=wayland --lang=en-GB --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=72 --time-ticks-at-unix-epoch=-1763230129476225 --launch-time-ticks=2290374521 --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,7062376709271851096,18156148404978372334,2097152 --field-trial-handle=3,i,8360596559632955648,3686618564266654323,262144 --disable-features=EyeDropper --variations-seed-version=20251030-010048.816000 --trace-process-track-uuid=3190709053778884622"
+                 │ │ ├─14387 "/opt/google/chrome/chrome --type=renderer --crashpad-handler-pid=12769 --enable-crash-reporter=a7890c39-2f82-4acb-91c1-c4e50c797f99, --origin-trial-disabled-features=CanvasTextNg|WebAssemblyCustomDescriptors --change-stack-guard-on-fork=enable --ozone-platform=wayland --lang=en-GB --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=80 --time-ticks-at-unix-epoch=-1763230129476225 --launch-time-ticks=2309498869 --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,9489498392672949660,16791751850355972384,2097152 --field-trial-handle=3,i,8360596559632955648,3686618564266654323,262144 --disable-features=EyeDropper --variations-seed-version=20251030-010048.816000 --trace-process-track-uuid=3190709061275219414"
+                 │ │ ├─14608 "/opt/google/chrome/chrome --type=renderer --crashpad-handler-pid=12769 --enable-crash-reporter=a7890c39-2f82-4acb-91c1-c4e50c797f99, --origin-trial-disabled-features=CanvasTextNg|WebAssemblyCustomDescriptors --change-stack-guard-on-fork=enable --ozone-platform=wayland --lang=en-GB --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=91 --time-ticks-at-unix-epoch=-1763230129476225 --launch-time-ticks=2377215225 --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,2391110539285526420,4174843634829402883,2097152 --field-trial-handle=3,i,8360596559632955648,3686618564266654323,262144 --disable-features=EyeDropper --variations-seed-version=20251030-010048.816000 --trace-process-track-uuid=3190709071582679753"
+                 │ │ ├─14628 "/opt/google/chrome/chrome --type=renderer --crashpad-handler-pid=12769 --enable-crash-reporter=a7890c39-2f82-4acb-91c1-c4e50c797f99, --origin-trial-disabled-features=CanvasTextNg|WebAssemblyCustomDescriptors --change-stack-guard-on-fork=enable --ozone-platform=wayland --lang=en-GB --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=92 --time-ticks-at-unix-epoch=-1763230129476225 --launch-time-ticks=2379658871 --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,4411898811143312497,14010798678783499365,2097152 --field-trial-handle=3,i,8360596559632955648,3686618564266654323,262144 --disable-features=EyeDropper --variations-seed-version=20251030-010048.816000 --trace-process-track-uuid=3190709072519721602"
+                 │ │ ├─32820 "/opt/google/chrome/chrome --type=renderer --crashpad-handler-pid=12769 --enable-crash-reporter=a7890c39-2f82-4acb-91c1-c4e50c797f99, --origin-trial-disabled-features=CanvasTextNg|WebAssemblyCustomDescriptors --change-stack-guard-on-fork=enable --ozone-platform=wayland --lang=en-GB --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=168 --time-ticks-at-unix-epoch=-1763230129476225 --launch-time-ticks=5628288396 --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,9743970196585966362,1710851130914628906,2097152 --field-trial-handle=3,i,8360596559632955648,3686618564266654323,262144 --disable-features=EyeDropper --variations-seed-version=20251030-010048.816000 --trace-process-track-uuid=3190709143734902126"
+                 │ │ ├─33985 "/opt/google/chrome/chrome --type=renderer --crashpad-handler-pid=12769 --enable-crash-reporter=a7890c39-2f82-4acb-91c1-c4e50c797f99, --origin-trial-disabled-features=CanvasTextNg|WebAssemblyCustomDescriptors --change-stack-guard-on-fork=enable --ozone-platform=wayland --lang=en-GB --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=198 --time-ticks-at-unix-epoch=-1763230129476225 --launch-time-ticks=5918755728 --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,9609776033515301356,2121164521410591795,2097152 --field-trial-handle=3,i,8360596559632955648,3686618564266654323,262144 --disable-features=EyeDropper --variations-seed-version=20251030-010048.816000 --trace-process-track-uuid=3190709171846157596"
+                 │ │ └─33998 "/opt/google/chrome/chrome --type=renderer --crashpad-handler-pid=12769 --enable-crash-reporter=a7890c39-2f82-4acb-91c1-c4e50c797f99, --origin-trial-disabled-features=CanvasTextNg|WebAssemblyCustomDescriptors --change-stack-guard-on-fork=enable --ozone-platform=wayland --lang=en-GB --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=199 --time-ticks-at-unix-epoch=-1763230129476225 --launch-time-ticks=5924418863 --shared-files=v8_context_snapshot_data:100 --metrics-shmem-handle=4,i,9372154851783941902,1151703663199392198,2097152 --field-trial-handle=3,i,8360596559632955648,3686618564266654323,262144 --disable-features=EyeDropper --variations-seed-version=20251030-010048.816000 --trace-process-track-uuid=3190709172783199445"
+                 │ ├─app-gnome-jetbrains\x2dtoolbox-3467.scope
+                 │ │ ├─ 3467 /home/james/Downloads/jetbrains-toolbox-2.9.0.56191/bin/jetbrains-toolbox --minimize
+                 │ │ ├─ 4651 /home/james/.local/share/JetBrains/Toolbox/apps/goland/bin/goland /home/james/GolandProjects/boat-finder
+                 │ │ ├─ 4757 /home/james/.local/share/JetBrains/Toolbox/apps/goland/bin/fsnotifier
+                 │ │ ├─ 5127 /bin/bash --rcfile /home/james/.local/share/JetBrains/Toolbox/apps/goland/plugins/terminal/shell-integrations/bash/bash-integration.bash -i
+                 │ │ ├─ 7173 /bin/bash --rcfile /home/james/.local/share/JetBrains/Toolbox/apps/goland/plugins/terminal/shell-integrations/bash/bash-integration.bash -i
+                 │ │ ├─ 7450 claude
+                 │ │ ├─36620 /bin/bash --rcfile /home/james/.local/share/JetBrains/Toolbox/apps/goland/plugins/terminal/shell-integrations/bash/bash-integration.bash -i
+                 │ │ ├─39482 sudo systemctl status
+                 │ │ ├─39484 sudo systemctl status
+                 │ │ └─39485 systemctl status
+                 │ ├─app-gnome-org.gnome.Evolution\x2dalarm\x2dnotify-3441.scope
+                 │ │ └─3441 /usr/libexec/evolution-data-server/evolution-alarm-notify
+                 │ ├─app-gnome-org.gnome.SettingsDaemon.DiskUtilityNotify-3434.scope
+                 │ │ └─3434 /usr/libexec/gsd-disk-utility-notify
+                 │ ├─app-gnome-update\x2dnotifier-3468.scope
+                 │ │ └─3468 /usr/bin/update-notifier
+                 │ ├─app-gnome\x2dsession\x2dmanager.slice
+                 │ │ └─gnome-session-manager@ubuntu.service
+                 │ │   └─3197 /usr/libexec/gnome-session-service --session=ubuntu
+                 │ ├─app-org.gnome.Terminal.slice
+                 │ │ ├─gnome-terminal-server.service
+                 │ │ │ └─4266 /usr/libexec/gnome-terminal-server
+                 │ │ └─vte-spawn-fb97b3f3-2067-4440-9906-40ebd80b9c13.scope
+                 │ │   ├─4273 bash
+                 │ │   └─4532 claude
+                 │ ├─dconf.service
+                 │ │ └─3796 /usr/libexec/dconf-service
+                 │ ├─evolution-addressbook-factory.service
+                 │ │ └─3708 /usr/libexec/evolution-addressbook-factory
+                 │ ├─evolution-calendar-factory.service
+                 │ │ └─3659 /usr/libexec/evolution-calendar-factory
+                 │ ├─evolution-source-registry.service
+                 │ │ └─3344 /usr/libexec/evolution-source-registry
+                 │ ├─gcr-ssh-agent.service
+                 │ │ └─3174 /usr/libexec/gcr-ssh-agent --base-dir /run/user/1000/gcr
+                 │ ├─gnome-keyring-daemon.service
+                 │ │ └─2992 /usr/bin/gnome-keyring-daemon --foreground --components=pkcs11,secrets --control-directory=/run/user/1000/keyring
+                 │ ├─gnome-session-monitor.service
+                 │ │ └─3175 /usr/libexec/gnome-session-ctl --monitor
+                 │ ├─mpris-proxy.service
+                 │ │ └─3004 /usr/bin/mpris-proxy
+                 │ ├─snap.firefox.firefox-ff1f1934-3fe6-434b-8b06-133c20265cc1.scope
+                 │ │ ├─ 5768 /snap/firefox/7298/usr/lib/firefox/firefox
+                 │ │ ├─ 5852 /snap/firefox/7298/usr/lib/firefox/crashhelper 5768 9 /tmp/ 11
+                 │ │ ├─ 5988 /snap/firefox/7298/usr/lib/firefox/firefox -contentproc -ipcHandle 0 -signalPipe 1 -initialChannelId {dec3e4a1-2bde-4a54-9227-4b6b83a52aa8} -parentPid 5768 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 1 forkserver
+                 │ │ ├─ 5993 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -parentBuildID 20251110153728 -prefsHandle 0:37367 -prefMapHandle 1:278912 -sandboxReporter 2 -chrootClient 3 -ipcHandle 4 -initialChannelId {a2fe02b8-fd77-40d6-a939-a2540e47d1d8} -parentPid 5768 -crashReporter 5 -crashHelper 6 -appDir /snap/firefox/7298/usr/lib/firefox/browser 2 socket"
+                 │ │ ├─ 6021 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:37539 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {bfbfa803-75fb-4df6-9308-1df82874d060} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 3 tab"
+                 │ │ ├─ 6031 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -parentBuildID 20251110153728 -prefsHandle 0:37539 -prefMapHandle 1:278912 -sandboxReporter 2 -chrootClient 3 -ipcHandle 4 -initialChannelId {ff35270c-a470-4ca4-a99d-4f62b14a1b40} -parentPid 5768 -crashReporter 5 -crashHelper 6 -appDir /snap/firefox/7298/usr/lib/firefox/browser 4 rdd"
+                 │ │ ├─ 6263 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:47746 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {d30a3553-98eb-4ba8-af0b-bb44cfc474bc} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 5 tab"
+                 │ │ ├─ 6671 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -parentBuildID 20251110153728 -sandboxingKind 0 -prefsHandle 0:48859 -prefMapHandle 1:278912 -sandboxReporter 2 -chrootClient 3 -ipcHandle 4 -initialChannelId {fad7d444-e6f9-4ba2-86b5-e68884bc4f19} -parentPid 5768 -crashReporter 5 -crashHelper 6 -appDir /snap/firefox/7298/usr/lib/firefox/browser 7 utility"
+                 │ │ ├─ 6982 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44572 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {78431793-6ab5-49b3-8924-0eadc3fda7e9} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 10 tab"
+                 │ │ ├─ 7793 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44572 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {d8525d4a-d286-4c41-85c2-ccb1ff56de89} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 12 tab"
+                 │ │ ├─ 7798 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44572 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {9c0b092f-59ae-495b-a4a2-4351ce0a39f5} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 14 tab"
+                 │ │ ├─ 8775 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44678 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {a2aaceff-0e1f-41af-aa2e-01a2b664ea08} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 15 tab"
+                 │ │ ├─ 9180 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44678 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {f5c6fc7d-4552-4a50-9d58-c899f8612f20} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 17 tab"
+                 │ │ ├─10988 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44678 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {b4aceb9f-0b23-4dcf-a4b5-3086dfc4e05c} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 26 tab"
+                 │ │ ├─11025 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44678 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {74335489-7049-481b-be84-b37aeb04f20b} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 27 tab"
+                 │ │ ├─11418 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44678 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {4bbcced3-1e44-4fb3-ba83-3cce5c3a047b} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 28 tab"
+                 │ │ ├─14935 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {49e49d70-b499-4166-bb65-c37e2a0cc0b1} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 30 tab"
+                 │ │ ├─15811 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {590e5668-e992-4959-b1c0-d18bddc315a9} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 31 tab"
+                 │ │ ├─15883 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {e5cb8b2d-6737-4a96-9b5a-978f31f2534f} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 32 tab"
+                 │ │ ├─16021 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {43dd3b20-21b0-40ce-a75f-5c2406155d7a} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 36 tab"
+                 │ │ ├─16091 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {67f674f8-dc90-4011-acf3-b9ae55877f45} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 37 tab"
+                 │ │ ├─16110 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {0ab60cea-3e7a-4af2-aca3-804572e2e4ef} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 38 tab"
+                 │ │ ├─16117 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {dca2b94c-d1de-4770-8c52-bee0af887a76} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 39 tab"
+                 │ │ ├─16120 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {718cca32-cc2f-45c8-a8e5-5e72c40c709e} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 40 tab"
+                 │ │ ├─16132 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {e10f849b-b93a-406d-b7ba-e41e79851482} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 41 tab"
+                 │ │ ├─16198 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {43b9a5e4-6aa0-405e-9b13-d89c51a4302d} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 42 tab"
+                 │ │ ├─16203 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {7dd3b8ef-89c7-4bf6-b7e4-5a213f963de9} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 43 tab"
+                 │ │ ├─16296 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {b2aeb1b0-5a1b-4e97-bfc0-b34f960ff0b1} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 44 tab"
+                 │ │ ├─16302 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {e88d83ae-1d52-4e9a-8c07-c964f93960d7} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 45 tab"
+                 │ │ ├─16310 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {30b7376b-f1e3-49c6-ac7c-f32188a1f182} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 46 tab"
+                 │ │ ├─16456 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {834ee0cb-42da-4c35-84e2-fcba8ada00b5} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 47 tab"
+                 │ │ ├─16462 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {a881769a-84d8-41c7-8265-ff0e1b3a8741} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 48 tab"
+                 │ │ ├─16494 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {eb0d2c08-ec9f-4002-9ae2-efc35557dd79} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 49 tab"
+                 │ │ ├─16562 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {d9510046-e187-45a7-a309-ad9f42cd6229} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 50 tab"
+                 │ │ ├─16631 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {5ff1dcf7-6b1a-4d5a-8cf9-cefdd00c9a83} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 52 tab"
+                 │ │ ├─16636 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {f215564b-b095-4d71-97b3-2913d6137d41} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 54 tab"
+                 │ │ ├─16740 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {896bc8c8-4bf8-4a36-ab63-9f7f39061d60} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 55 tab"
+                 │ │ ├─16802 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {57beaa27-d053-4a3f-b91f-623aae433a3e} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 56 tab"
+                 │ │ ├─17795 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {407f09f8-669d-4a0c-aded-46c55b98c574} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 61 tab"
+                 │ │ ├─23003 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {5cd7aee5-76b6-4cb6-b2c3-4b03dc3babbc} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 70 tab"
+                 │ │ ├─23143 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {dcde0424-fa45-4ea9-825d-0451abc4e434} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 72 tab"
+                 │ │ ├─23553 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {864f3229-5610-4b75-915b-08206ccdf3a8} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 74 tab"
+                 │ │ ├─23939 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {8a9b750d-2c83-4be1-bf65-1821e289508f} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 75 tab"
+                 │ │ ├─23947 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {77628fdc-899e-4c20-a4cd-35ca6664bfad} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 76 tab"
+                 │ │ ├─24581 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {76467124-19e8-4687-ad91-1f48a6148f38} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 77 tab"
+                 │ │ ├─27273 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44678 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {b947aa5b-7777-4089-99ed-d1b1674b5ce6} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 88 tab"
+                 │ │ ├─36269 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44679 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {c8eb6ee0-8b19-421a-a0bb-7a6c31186d11} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 117 tab"
+                 │ │ ├─36988 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44678 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {6ce7cd74-7365-4d0d-b375-968898d3c356} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 118 tab"
+                 │ │ └─39324 "/snap/firefox/7298/usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:44678 -prefMapHandle 1:278912 -jsInitHandle 2:224660 -parentBuildID 20251110153728 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {f15606e0-d6cf-458c-a226-e1fbb8a2eeca} -parentPid 5768 -crashReporter 6 -crashHelper 7 -greomni /snap/firefox/7298/usr/lib/firefox/omni.ja -appomni /snap/firefox/7298/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/7298/usr/lib/firefox/browser 119 tab"
+                 │ ├─snap.snapd-desktop-integration.snapd-desktop-integration.service
+                 │ │ ├─2991 /snap/snapd-desktop-integration/315/usr/bin/snapd-desktop-integration
+                 │ │ └─3335 /snap/snapd-desktop-integration/315/usr/bin/snapd-desktop-integration
+                 │ ├─snap.whatsapp-linux-desktop.whatsapp-linux-desktop-5145b957-5e6f-4a3d-9f49-cd86ef4322d3.scope
+                 │ │ ├─33017 "/snap/whatsapp-linux-desktop/3/whatsapp-linux-desktop --no-sandbox"
+                 │ │ ├─33098 "/snap/whatsapp-linux-desktop/3/whatsapp-linux-desktop --type=zygote --no-zygote-sandbox --no-sandbox"
+                 │ │ ├─33099 "/snap/whatsapp-linux-desktop/3/whatsapp-linux-desktop --type=zygote --no-sandbox"
+                 │ │ ├─33157 "/snap/whatsapp-linux-desktop/3/whatsapp-linux-desktop --type=gpu-process --no-sandbox --enable-crash-reporter=f97c6f69-f8c9-444a-a7b4-6327d6bbfd94,no_channel --user-data-dir=/home/james/snap/whatsapp-linux-desktop/3/.config/WhatsApp Desktop --gpu-preferences=UAAAAAAAAAAgAAAEAAAAAAAAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAABAAAAAAAAAAEAAAAAAAAAAIAAAAAAAAAAgAAAAAAAAA --use-gl=angle --use-angle=swiftshader-webgl --shared-files --field-trial-handle=3,i,7090203099685139274,11244425378960743858,262144 --disable-features=SpareRendererForSitePerProcess --variations-seed-version"
+                 │ │ ├─33196 "/snap/whatsapp-linux-desktop/3/whatsapp-linux-desktop --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-GB --service-sandbox-type=none --no-sandbox --enable-crash-reporter=f97c6f69-f8c9-444a-a7b4-6327d6bbfd94,no_channel --user-data-dir=/home/james/snap/whatsapp-linux-desktop/3/.config/WhatsApp Desktop --shared-files=v8_context_snapshot_data:100 --field-trial-handle=3,i,7090203099685139274,11244425378960743858,262144 --disable-features=SpareRendererForSitePerProcess --variations-seed-version"
+                 │ │ └─33263 "/snap/whatsapp-linux-desktop/3/whatsapp-linux-desktop --type=renderer --enable-crash-reporter=f97c6f69-f8c9-444a-a7b4-6327d6bbfd94,no_channel --user-data-dir=/home/james/snap/whatsapp-linux-desktop/3/.config/WhatsApp Desktop --app-path=/snap/whatsapp-linux-desktop/3/resources/app.asar --no-sandbox --no-zygote --no-sandbox --disable-gpu-compositing --lang=en-GB --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=6 --time-ticks-at-unix-epoch=-1763230129476225 --launch-time-ticks=5737932957 --shared-files=v8_context_snapshot_data:100 --field-trial-handle=3,i,7090203099685139274,11244425378960743858,262144 --disable-features=SpareRendererForSitePerProcess --variations-seed-version"
+                 │ ├─speech-dispatcher.service
+                 │ │ ├─16067 /usr/bin/speech-dispatcher -s -t 0
+                 │ │ ├─16080 /usr/lib/speech-dispatcher-modules/sd_espeak-ng /etc/speech-dispatcher/modules/espeak-ng.conf
+                 │ │ ├─16081 /usr/lib/speech-dispatcher-modules/sd_dummy /etc/speech-dispatcher/modules/dummy.conf
+                 │ │ └─16084 /usr/lib/speech-dispatcher-modules/sd_espeak-ng /etc/speech-dispatcher/modules/
+                 │ ├─ssh-agent.service
+                 │ │ └─3177 /usr/bin/ssh-agent -D
+                 │ ├─xdg-desktop-portal-gnome.service
+                 │ │ └─3851 /usr/libexec/xdg-desktop-portal-gnome
+                 │ └─xdg-desktop-portal-gtk.service
+                 │   └─4001 /usr/libexec/xdg-desktop-portal-gtk
+                 ├─background.slice
+                 │ └─localsearch-3.service
+                 │   └─3662 /usr/libexec/localsearch-3
+                 ├─init.scope
+                 │ ├─2963 /usr/lib/systemd/systemd --user
+                 │ └─2965 "(sd-pam)"
+                 └─session.slice
+                   ├─at-spi-dbus-bus.service
+                   │ ├─3273 /usr/libexec/at-spi-bus-launcher
+                   │ ├─3280 /usr/bin/dbus-daemon --config-file=/usr/share/defaults/at-spi2/accessibility.conf --nofork --print-address 11 --address=unix:path=/run/user/1000/at-spi/bus
+                   │ └─3290 /usr/libexec/at-spi2-registryd --use-gnome-session
+                   ├─dbus.service
+                   │ ├─ 2986 /usr/bin/dbus-daemon --session --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+                   │ ├─ 3334 /usr/libexec/gnome-shell-calendar-server
+                   │ ├─ 3354 /usr/bin/gjs -m /usr/share/gnome-shell/org.gnome.Shell.Notifications
+                   │ ├─ 3387 /usr/libexec/goa-daemon
+                   │ ├─ 3580 /usr/libexec/ibus-portal
+                   │ ├─ 3588 /usr/libexec/goa-identity-service
+                   │ ├─ 3609 /usr/bin/gjs -m /usr/share/gnome-shell/org.gnome.ScreenSaver
+                   │ ├─ 6072 /snap/snapd/current/usr/bin/snap userd
+                   │ └─14786 /usr/bin/nautilus --gapplication-service
+                   ├─filter-chain.service
+                   │ └─2989 /usr/bin/pipewire -c filter-chain.conf
+                   ├─gvfs-afc-volume-monitor.service
+                   │ └─3729 /usr/libexec/gvfs-afc-volume-monitor
+                   ├─gvfs-daemon.service
+                   │ ├─ 3188 /usr/libexec/gvfsd
+                   │ ├─ 3194 /usr/libexec/gvfsd-fuse /run/user/1000/gvfs -f
+                   │ ├─ 3805 /usr/libexec/gvfsd-trash --spawner :1.21 /org/gtk/gvfs/exec_spaw/1
+                   │ ├─ 8647 /usr/libexec/gvfsd-http --spawner :1.21 /org/gtk/gvfs/exec_spaw/3
+                   │ ├─14824 /usr/libexec/gvfsd-recent --spawner :1.21 /org/gtk/gvfs/exec_spaw/4
+                   │ ├─14826 /usr/libexec/gvfsd-network --spawner :1.21 /org/gtk/gvfs/exec_spaw/5
+                   │ ├─14837 /usr/libexec/gvfsd-dnssd --spawner :1.21 /org/gtk/gvfs/exec_spaw/6
+                   │ ├─14843 /usr/libexec/gvfsd-wsdd --spawner :1.21 /org/gtk/gvfs/exec_spaw/7
+                   │ └─14848 python3 /usr/bin/wsdd --no-host --discovery --listen /run/user/1000/gvfsd/wsdd
+                   ├─gvfs-goa-volume-monitor.service
+                   │ └─3716 /usr/libexec/gvfs-goa-volume-monitor
+                   ├─gvfs-gphoto2-volume-monitor.service
+                   │ └─3681 /usr/libexec/gvfs-gphoto2-volume-monitor
+                   ├─gvfs-metadata.service
+                   │ └─4035 /usr/libexec/gvfsd-metadata
+                   ├─gvfs-mtp-volume-monitor.service
+                   │ └─3699 /usr/libexec/gvfs-mtp-volume-monitor
+                   ├─gvfs-udisks2-volume-monitor.service
+                   │ └─3612 /usr/libexec/gvfs-udisks2-volume-monitor
+                   ├─org.freedesktop.IBus.session.GNOME.service
+                   │ ├─3366 /usr/bin/ibus-daemon --panel disable
+                   │ ├─3574 /usr/libexec/ibus-memconf
+                   │ ├─3576 /usr/libexec/ibus-extension-gtk3
+                   │ └─3758 /usr/libexec/ibus-engine-simple
+                   ├─org.gnome.SettingsDaemon.A11ySettings.service
+                   │ └─3370 /usr/libexec/gsd-a11y-settings
+                   ├─org.gnome.SettingsDaemon.Color.service
+                   │ └─3379 /usr/libexec/gsd-color
+                   ├─org.gnome.SettingsDaemon.Datetime.service
+                   │ └─3383 /usr/libexec/gsd-datetime
+                   ├─org.gnome.SettingsDaemon.Housekeeping.service
+                   │ └─3391 /usr/libexec/gsd-housekeeping
+                   ├─org.gnome.SettingsDaemon.Keyboard.service
+                   │ └─3393 /usr/libexec/gsd-keyboard
+                   ├─org.gnome.SettingsDaemon.MediaKeys.service
+                   │ └─3398 /usr/libexec/gsd-media-keys
+                   ├─org.gnome.SettingsDaemon.Power.service
+                   │ └─3407 /usr/libexec/gsd-power
+                   ├─org.gnome.SettingsDaemon.PrintNotifications.service
+                   │ ├─3411 /usr/libexec/gsd-print-notifications
+                   │ └─3626 /usr/libexec/gsd-printer
+                   ├─org.gnome.SettingsDaemon.Rfkill.service
+                   │ └─3413 /usr/libexec/gsd-rfkill
+                   ├─org.gnome.SettingsDaemon.ScreensaverProxy.service
+                   │ └─3420 /usr/libexec/gsd-screensaver-proxy
+                   ├─org.gnome.SettingsDaemon.Sharing.service
+                   │ └─3425 /usr/libexec/gsd-sharing
+                   ├─org.gnome.SettingsDaemon.Smartcard.service
+                   │ └─3435 /usr/libexec/gsd-smartcard
+                   ├─org.gnome.SettingsDaemon.Sound.service
+                   │ └─3445 /usr/libexec/gsd-sound
+                   ├─org.gnome.SettingsDaemon.UsbProtection.service
+                   │ └─3453 /usr/libexec/gsd-usb-protection
+                   ├─org.gnome.SettingsDaemon.Wwan.service
+                   │ └─3464 /usr/libexec/gsd-wwan
+                   ├─org.gnome.SettingsDaemon.XSettings.service
+                   │ ├─3871 /usr/libexec/gsd-xsettings
+                   │ └─3891 /usr/libexec/ibus-x11
+                   ├─org.gnome.Shell@wayland.service
+                   │ ├─ 3211 /usr/bin/gnome-shell
+                   │ ├─ 3424 bwrap --unshare-all --die-with-parent --chdir / --ro-bind /usr /usr --dev /dev --ro-bind-try /etc/ld.so.cache /etc/ld.so.cache --ro-bind-try /nix/store /nix/store --tmpfs /tmp-home --tmpfs /tmp-run --clearenv --setenv HOME /tmp-home --setenv XDG_RUNTIME_DIR /tmp-run --setenv XDG_RUNTIME_DIR /run/user/1000 --symlink /usr/lib /lib --symlink /usr/lib64 /lib64 --seccomp 62 /usr/libexec/glycin-loaders/2+/glycin-image-rs --dbus-fd 59
+                   │ ├─ 3520 bwrap --unshare-all --die-with-parent --chdir / --ro-bind /usr /usr --dev /dev --ro-bind-try /etc/ld.so.cache /etc/ld.so.cache --ro-bind-try /nix/store /nix/store --tmpfs /tmp-home --tmpfs /tmp-run --clearenv --setenv HOME /tmp-home --setenv XDG_RUNTIME_DIR /tmp-run --setenv XDG_RUNTIME_DIR /run/user/1000 --symlink /usr/lib /lib --symlink /usr/lib64 /lib64 --seccomp 62 /usr/libexec/glycin-loaders/2+/glycin-image-rs --dbus-fd 59
+                   │ ├─ 3522 /usr/libexec/glycin-loaders/2+/glycin-image-rs --dbus-fd 59
+                   │ ├─ 3739 /usr/bin/Xwayland :0 -rootless -noreset -accessx -core -auth /run/user/1000/.mutter-Xwaylandauth.F7U1F3 -listenfd 4 -listenfd 5 -displayfd 6 -initfd 7 -byteswappedclients
+                   │ ├─ 3890 /usr/libexec/mutter-x11-frames
+                   │ ├─ 8338 gjs /usr/share/gnome-shell/extensions/ding@rastersoft.com/app/ding.js -E -P /usr/share/gnome-shell/extensions/ding@rastersoft.com/app
+                   │ ├─12766 cat
+                   │ └─12767 cat
+                   ├─pipewire-pulse.service
+                   │ └─3009 /usr/bin/pipewire-pulse
+                   ├─pipewire.service
+                   │ └─2987 /usr/bin/pipewire
+                   ├─wireplumber.service
+                   │ └─3008 /usr/bin/wireplumber
+                   ├─xdg-desktop-portal.service
+                   │ └─3840 /usr/libexec/xdg-desktop-portal
+                   ├─xdg-document-portal.service
+                   │ ├─3059 /usr/libexec/xdg-document-portal
+                   │ └─3085 fusermount3 -o rw,nosuid,nodev,fsname=portal,auto_unmount,subtype=portal -- /run/user/1000/doc
+                   └─xdg-permission-store.service
+                     └─3078 /usr/libexec/xdg-permission-store

@@ -1,0 +1,35 @@
+{
+  "database": {
+    "path": "data/listings.db",
+    "conn_string": "host=localhost port=5432 user=boat_finder password=YOUR_PASSWORD dbname=boat_finder sslmode=disable"
+  },
+  "scraper": {
+    "user_agent": "BoatFinder/1.0 (Boat listing monitor)",
+    "rate_limit": 20,
+    "timeout": 30,
+    "max_retries": 3,
+    "enabled_sites": ["apolloduck", "yachtworld", "boats.com", "networkyachtbrokers", "moodyowners", "westerlyowners", "southerlybrokerage"],
+    "respect_robots": true,
+    "concurrent_sites": 3
+  },
+  "notification": {
+    "log_file": "logs/scraper.log",
+    "verbose": true,
+    "email_enabled": true,
+    "email_recipient": "your-email@example.com",
+    "smtp_host": "smtp.example.com",
+    "smtp_port": 465,
+    "smtp_username": "your-username",
+    "smtp_password": "your-password",
+    "smtp_from": "your-email@example.com",
+    "smtp_use_tls": true,
+    "smtp_use_starttls": false
+  },
+  "search": {
+    "models": ["Moody 376", "Moody 38", "Westerly Seahawk 34"],
+    "keel_types": [],
+    "max_draft": 1.5,
+    "min_year": 1980,
+    "max_year": 2025
+  }
+}

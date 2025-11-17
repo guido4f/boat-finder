@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <changeSet id="001-create-listings-table" author="boat-finder">
+        <comment>Create listings table for all boat listings from various websites</comment>
+
+        <createTable tableName="listings">
+            <column name="id" type="SERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <!-- Unique identifiers -->
+            <column name="listing_id" type="VARCHAR(255)">
+                <constraints nullable="true"/>
+            </column>
+            <column name="source" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="url" type="TEXT">
+                <constraints nullable="false" unique="true"/>
+            </column>
+
+            <!-- Basic info -->
+            <column name="title" type="TEXT"/>
+            <column name="manufacturer" type="VARCHAR(255)"/>
+            <column name="model" type="VARCHAR(255)"/>
+            <column name="year" type="INTEGER"/>
+
+            <!-- Physical specs -->
+            <column name="length_ft" type="DECIMAL(10, 2)"/>
+            <column name="length_m" type="DECIMAL(10, 2)"/>
+            <column name="draft_ft" type="DECIMAL(10, 2)"/>
+            <column name="draft_m" type="DECIMAL(10, 2)"/>
+            <column name="keel_type" type="VARCHAR(100)"/>
+
+            <!-- Price -->
+            <column name="price" type="DECIMAL(15, 2)"/>
+            <column name="currency" type="VARCHAR(10)"/>
+
+            <!-- Location -->
+            <column name="country" type="VARCHAR(100)"/>
+            <column name="location" type="TEXT"/>
+
+            <!-- Description -->
+            <column name="description" type="TEXT"/>
+
+            <!-- Contact -->
+            <column name="broker" type="TEXT"/>
+            <column name="contact" type="TEXT"/>
+
+            <!-- Metadata -->
+            <column name="first_seen" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_seen" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_active" type="BOOLEAN" defaultValueBoolean="true"/>
+        </createTable>
+
+        <!-- Unique constraint on source + listing_id -->
+        <addUniqueConstraint
+            tableName="listings"
+            columnNames="source, listing_id"
+            constraintName="unique_source_listing_id"/>
+
+        <!-- Indexes for performance -->
+        <createIndex tableName="listings" indexName="idx_listings_source">
+            <column name="source"/>
+        </createIndex>
+
+        <createIndex tableName="listings" indexName="idx_listings_manufacturer">
+            <column name="manufacturer"/>
+        </createIndex>
+
+        <createIndex tableName="listings" indexName="idx_listings_model">
+            <column name="model"/>
+        </createIndex>
+
+        <createIndex tableName="listings" indexName="idx_listings_year">
+            <column name="year"/>
+        </createIndex>
+
+        <createIndex tableName="listings" indexName="idx_listings_country">
+            <column name="country"/>
+        </createIndex>
+
+        <createIndex tableName="listings" indexName="idx_listings_price">
+            <column name="price"/>
+        </createIndex>
+
+        <createIndex tableName="listings" indexName="idx_listings_draft_m">
+            <column name="draft_m"/>
+        </createIndex>
+
+        <createIndex tableName="listings" indexName="idx_listings_keel_type">
+            <column name="keel_type"/>
+        </createIndex>
+
+        <createIndex tableName="listings" indexName="idx_listings_is_active">
+            <column name="is_active"/>
+        </createIndex>
+
+        <createIndex tableName="listings" indexName="idx_listings_first_seen">
+            <column name="first_seen"/>
+        </createIndex>
+
+        <createIndex tableName="listings" indexName="idx_listings_last_seen">
+            <column name="last_seen"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="001-create-full-text-search-indexes" author="boat-finder">
+        <comment>Create full-text search indexes on title and description</comment>
+
+        <sql>
+            CREATE INDEX idx_listings_title_fts ON listings USING GIN(to_tsvector('english', COALESCE(title, '')));
+        </sql>
+
+        <sql>
+            CREATE INDEX idx_listings_description_fts ON listings USING GIN(to_tsvector('english', COALESCE(description, '')));
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

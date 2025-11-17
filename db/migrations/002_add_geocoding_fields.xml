@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <changeSet id="002-add-geocoding-fields" author="claude">
+        <comment>Add latitude, longitude, and distance fields for geocoding</comment>
+
+        <addColumn tableName="listings">
+            <column name="latitude" type="DOUBLE PRECISION">
+                <constraints nullable="true"/>
+            </column>
+            <column name="longitude" type="DOUBLE PRECISION">
+                <constraints nullable="true"/>
+            </column>
+            <column name="distance_km" type="DOUBLE PRECISION">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+
+        <rollback>
+            <dropColumn tableName="listings" columnName="latitude"/>
+            <dropColumn tableName="listings" columnName="longitude"/>
+            <dropColumn tableName="listings" columnName="distance_km"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>
