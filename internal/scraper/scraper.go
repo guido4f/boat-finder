@@ -2,17 +2,27 @@ package scraper
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
+	neturl "net/url"
+	"sort"
+	"strings"
 	"sync"
 	"time"
 
-	"github.com/PuerkitoBio/goquery"
 	"boat-finder/internal/config"
 	"boat-finder/internal/models"
 	"boat-finder/pkg/robotstxt"
+	"github.com/PuerkitoBio/goquery"
 )
+
+// ErrIncomplete is returned, wrapped, by a scraper that collected real listings
+// but did not reach the end of its source - a page failed, a limit was hit or
+// the run was cancelled. The listings it returns alongside are still saved, but
+// what it did not see says nothing about what is still for sale.
+var ErrIncomplete = errors.New("scrape did not reach the end of the source")
 
 // Scraper interface that all site scrapers must implement
 type Scraper interface {
@@ -23,13 +33,13 @@ type Scraper interface {
 
 // BaseScraper provides common functionality for all scrapers
 type BaseScraper struct {
-	name       string
-	baseURL    string
-	config     *config.ScraperConfig
-	client     *http.Client
-	rateLimiter *time.Ticker
+	name         string
+	baseURL      string
+	config       *config.ScraperConfig
+	client       *http.Client
+	rateLimiter  *time.Ticker
 	robotsParser *robotstxt.Parser
-	mutex      sync.Mutex
+	mutex        sync.Mutex
 }
 
 // NewBaseScraper creates a new base scraper
@@ -37,6 +47,11 @@ func NewBaseScraper(name, baseURL string, cfg *config.ScraperConfig) *BaseScrape
 	// Calculate rate limit delay
 	delayMs := (60.0 / float64(cfg.RateLimit)) * 1000
 	delay := time.Duration(delayMs) * time.Millisecond
+	if delay <= 0 {
+		// A rate limit high enough to round the delay down to zero would panic
+		// the ticker. One request per millisecond is effectively unthrottled.
+		delay = time.Millisecond
+	}
 
 	return &BaseScraper{
 		name:    name,
@@ -69,19 +84,8 @@ func (bs *BaseScraper) FetchPage(ctx context.Context, url string) (*goquery.Docu
 		return nil, ctx.Err()
 	}
 
-	// Check robots.txt if enabled
-	if bs.config.RespectRobots {
-		robotsData, err := bs.robotsParser.Fetch(bs.baseURL)
-		if err != nil {
-			log.Printf("Warning: failed to fetch robots.txt for %s: %v", bs.baseURL, err)
-		} else if !robotsData.IsAllowed(url) {
-			return nil, fmt.Errorf("URL disallowed by robots.txt: %s", url)
-		}
-
-		// Respect crawl delay if specified
-		if delay := robotsData.GetCrawlDelay(); delay > 0 {
-			time.Sleep(delay)
-		}
+	if err := bs.checkRobots(url); err != nil {
+		return nil, err
 	}
 
 	// Fetch with retries
@@ -130,6 +134,39 @@ func (bs *BaseScraper) FetchPage(ctx context.Context, url string) (*goquery.Docu
 	return nil, fmt.Errorf("failed after %d attempts: %w", bs.config.MaxRetries, lastErr)
 }
 
+// checkRobots returns an error if robots.txt forbids fetching rawURL, and
+// otherwise waits out any crawl delay the site asks for. robots.txt rules are
+// path prefixes, so the URL's path is what gets matched: matched as a whole
+// URL, "https://..." never begins with "/clientframe/" and nothing was ever
+// disallowed.
+func (bs *BaseScraper) checkRobots(rawURL string) error {
+	if !bs.config.RespectRobots {
+		return nil
+	}
+	robotsData, err := bs.robotsParser.Fetch(bs.baseURL)
+	if err != nil {
+		log.Printf("Warning: failed to fetch robots.txt for %s: %v", bs.baseURL, err)
+		return nil
+	}
+	if !robotsData.IsAllowed(robotsPath(rawURL)) {
+		return fmt.Errorf("URL disallowed by robots.txt: %s", rawURL)
+	}
+	if delay := robotsData.GetCrawlDelay(); delay > 0 {
+		time.Sleep(delay)
+	}
+	return nil
+}
+
+// robotsPath is the part of a URL that robots.txt rules are matched against:
+// its path and query.
+func robotsPath(rawURL string) string {
+	u, err := neturl.Parse(rawURL)
+	if err != nil {
+		return rawURL
+	}
+	return u.RequestURI()
+}
+
 // Stop stops the rate limiter
 func (bs *BaseScraper) Stop() {
 	bs.rateLimiter.Stop()
@@ -139,6 +176,22 @@ func (bs *BaseScraper) Stop() {
 type Manager struct {
 	scrapers []Scraper
 	config   *config.Config
+
+	incompleteMu sync.Mutex
+	incomplete   map[string]bool // listing sources the last ScrapeAll saw only part of
+}
+
+// IncompleteSources returns the listing sources (as in Listing.Source) whose
+// scrape in the last ScrapeAll stopped short of the end. Their listings must
+// not be retired for being absent.
+func (m *Manager) IncompleteSources() map[string]bool {
+	m.incompleteMu.Lock()
+	defer m.incompleteMu.Unlock()
+	out := make(map[string]bool, len(m.incomplete))
+	for source := range m.incomplete {
+		out[source] = true
+	}
+	return out
 }
 
 // NewManager creates a new scraper manager
@@ -164,11 +217,30 @@ func NewManager(cfg *config.Config) *Manager {
 			scraper = NewWesterlyOwnersScraper(&cfg.Scraper)
 		case "networkyachtbrokers":
 			scraper = NewNetworkYachtBrokersScraper(&cfg.Scraper)
+		case "theyachtmarket":
+			// Behind Cloudflare, so it needs the browser - see theyachtmarket.go.
+			scraper = NewTheYachtMarketScraper(&cfg.Scraper)
 		case "moodyowners":
 			scraper = NewMoodyOwnersScraper(&cfg.Scraper)
+		case "hallbergrassyowners":
+			scraper = NewOwnersForumScraper(&cfg.Scraper, "HallbergRassyOwners", "hallbergrassyowners", "https://www.hroa.org.uk", "https://www.hroa.org.uk/home/adverts")
+		case "beneteauowners":
+			scraper = NewOwnersForumScraper(&cfg.Scraper, "BeneteauOwners", "beneteauowners", "https://www.boauk.org", "https://www.boauk.org/forums/sale-not-used")
+		case "hanseowners":
+			scraper = NewOwnersForumScraper(&cfg.Scraper, "HanseOwners", "hanseowners", "https://www.myhanse.com", "https://www.myhanse.com/forums.html")
+		case "jeanneauowners":
+			scraper = NewOwnersForumScraper(&cfg.Scraper, "JeanneauOwners", "jeanneauowners", "https://jeanneau.proboards.com", "https://jeanneau.proboards.com/")
 		default:
-			log.Printf("Warning: unknown scraper: %s", siteName)
-			continue
+			for _, source := range additionalBrokerSources {
+				if source.ID == siteName {
+					scraper = NewGenericBrokerScraper(&cfg.Scraper, source)
+					break
+				}
+			}
+			if scraper == nil {
+				log.Printf("Warning: unknown scraper: %s", siteName)
+				continue
+			}
 		}
 		manager.scrapers = append(manager.scrapers, scraper)
 	}
@@ -176,14 +248,93 @@ func NewManager(cfg *config.Config) *Manager {
 	return manager
 }
 
+// Close stops every registered scraper, shutting down any browser instances
+// they started. Without this the Playwright node drivers outlive the process
+// and die with EPIPE once our end of the pipe is gone.
+//
+// Playwright's shutdown has no timeout of its own: Browser.Close is a
+// synchronous round trip to the node driver, and Playwright.Stop closes the
+// driver's stdin and then blocks in cmd.Wait() until the process exits. A
+// wedged browser would hang the whole program on its way out, so each stop runs
+// concurrently under a deadline and is abandoned if it overruns - we are
+// exiting anyway, and the OS will reap whatever is left.
+func (m *Manager) Close() {
+	const stopTimeout = 10 * time.Second
+
+	var wg sync.WaitGroup
+	for _, s := range m.scrapers {
+		stoppable, ok := s.(interface{ Stop() })
+		if !ok {
+			continue
+		}
+
+		wg.Add(1)
+		go func(name string, st interface{ Stop() }) {
+			defer wg.Done()
+
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				st.Stop()
+			}()
+
+			select {
+			case <-done:
+			case <-time.After(stopTimeout):
+				log.Printf("%s: shutdown did not finish within %v, abandoning it", name, stopTimeout)
+			}
+		}(s.Name(), stoppable)
+	}
+	wg.Wait()
+}
+
 // ScrapeAll scrapes all enabled sites concurrently, returning ALL boats (no filtering)
 func (m *Manager) ScrapeAll(ctx context.Context) ([]*models.Listing, error) {
-	// Pass nil criteria to get ALL boats, not just matching ones
-	var criteria *models.SearchCriteria = nil
+	criteria := &models.SearchCriteria{
+		Models:      m.config.Search.Models,
+		BoatType:    m.config.Search.BoatType,
+		MinLengthFt: m.config.Search.MinLengthFt,
+		MaxPrice:    m.config.Search.MaxPrice,
+		KeelTypes:   m.config.Search.KeelTypes,
+		MaxDraft:    m.config.Search.MaxDraft,
+		MinYear:     m.config.Search.MinYear,
+		MaxYear:     m.config.Search.MaxYear,
+	}
+
+	m.incompleteMu.Lock()
+	m.incomplete = make(map[string]bool)
+	m.incompleteMu.Unlock()
 
 	var wg sync.WaitGroup
 	resultsChan := make(chan []*models.Listing, len(m.scrapers))
 	errorsChan := make(chan error, len(m.scrapers))
+
+	// A full pass takes a long time: every request is rate limited and the
+	// broker scrapers fetch a detail page per listing. Report which scrapers
+	// are still working so a slow run cannot be mistaken for a hung one.
+	var progressMu sync.Mutex
+	running := make(map[string]bool)
+	finished := 0
+	total := len(m.scrapers)
+
+	scraperFinished := func(name string) {
+		progressMu.Lock()
+		delete(running, name)
+		finished++
+		done := finished
+		remaining := make([]string, 0, len(running))
+		for n := range running {
+			remaining = append(remaining, n)
+		}
+		progressMu.Unlock()
+
+		sort.Strings(remaining)
+		still := strings.Join(remaining, ", ")
+		if still == "" {
+			still = "none"
+		}
+		log.Printf("Progress: %d/%d scrapers finished, still running: %s", done, total, still)
+	}
 
 	// Limit concurrent scrapers
 	semaphore := make(chan struct{}, m.config.Scraper.ConcurrentSites)
@@ -197,14 +348,32 @@ func (m *Manager) ScrapeAll(ctx context.Context) ([]*models.Listing, error) {
 			semaphore <- struct{}{}
 			defer func() { <-semaphore }()
 
+			progressMu.Lock()
+			running[s.Name()] = true
+			progressMu.Unlock()
+			defer scraperFinished(s.Name())
+
 			log.Printf("Starting scraper: %s", s.Name())
 			listings, err := s.Scrape(ctx, criteria)
-			if err != nil {
+			if err != nil && !(errors.Is(err, ErrIncomplete) && len(listings) > 0) {
 				log.Printf("Error scraping %s: %v", s.Name(), err)
 				errorsChan <- fmt.Errorf("%s: %w", s.Name(), err)
 				return
 			}
+			if err != nil {
+				// Keep what was collected, but record that it is not the
+				// whole source.
+				log.Printf("%s returned a partial scrape of %d listings: %v", s.Name(), len(listings), err)
+				m.incompleteMu.Lock()
+				for _, listing := range listings {
+					m.incomplete[listing.Source] = true
+				}
+				m.incompleteMu.Unlock()
+			}
 
+			for _, listing := range listings {
+				PopulateListingLength(listing)
+			}
 			log.Printf("Scraper %s found %d listings", s.Name(), len(listings))
 			resultsChan <- listings
 		}(scraper)

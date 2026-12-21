@@ -5,8 +5,9 @@ import (
 	"fmt"
 	"time"
 
-	_ "github.com/lib/pq"
 	"boat-finder/internal/models"
+
+	"github.com/lib/pq"
 )
 
 // DB wraps the database connection
@@ -47,19 +48,29 @@ func (db *DB) SaveListing(listing *models.Listing) error {
 	// Check if listing exists
 	var existingID int64
 	var firstSeen time.Time
+	var notifiedAt sql.NullTime
 	err := db.conn.QueryRow(
-		"SELECT id, first_seen FROM listings WHERE listing_id = $1 AND source = $2",
+		"SELECT id, first_seen, notified_at FROM listings WHERE listing_id = $1 AND source = $2",
 		listing.ListingID, listing.Source,
-	).Scan(&existingID, &firstSeen)
+	).Scan(&existingID, &firstSeen, &notifiedAt)
 
 	now := time.Now()
 
 	if err == sql.ErrNoRows {
-		// New listing - insert
+		// New to (listing_id, source) - but url carries its own unique
+		// constraint and aggregator indexes link to boats hosted on other
+		// brokers' domains, so the same url routinely arrives under a second
+		// source. Insert with a conflict clause rather than failing the save.
+		//
+		// The conflict update deliberately leaves listing_id, source and
+		// first_seen alone: a listing keeps the identity of whichever source
+		// found it first, and returning the stored first_seen keeps the
+		// "new today" test in runScrape honest.
 		listing.FirstSeen = now
 		listing.LastSeen = now
 		listing.IsActive = true
 
+		var insertedNotifiedAt sql.NullTime
 		err := db.conn.QueryRow(`
 			INSERT INTO listings (
 				listing_id, source, url, title, manufacturer, model, year,
@@ -69,7 +80,29 @@ func (db *DB) SaveListing(listing *models.Listing) error {
 				description, broker, contact,
 				first_seen, last_seen, is_active
 			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
-			RETURNING id
+			ON CONFLICT (url) DO UPDATE SET
+				title = EXCLUDED.title,
+				manufacturer = EXCLUDED.manufacturer,
+				model = EXCLUDED.model,
+				year = EXCLUDED.year,
+				length_ft = EXCLUDED.length_ft,
+				length_m = EXCLUDED.length_m,
+				draft_ft = EXCLUDED.draft_ft,
+				draft_m = EXCLUDED.draft_m,
+				keel_type = EXCLUDED.keel_type,
+				price = EXCLUDED.price,
+				currency = EXCLUDED.currency,
+				country = EXCLUDED.country,
+				location = EXCLUDED.location,
+				latitude = EXCLUDED.latitude,
+				longitude = EXCLUDED.longitude,
+				distance_km = EXCLUDED.distance_km,
+				description = EXCLUDED.description,
+				broker = EXCLUDED.broker,
+				contact = EXCLUDED.contact,
+				last_seen = EXCLUDED.last_seen,
+				is_active = true
+			RETURNING id, first_seen, notified_at
 		`,
 			listing.ListingID, listing.Source, listing.URL, listing.Title,
 			listing.Manufacturer, listing.Model, listing.Year,
@@ -78,11 +111,12 @@ func (db *DB) SaveListing(listing *models.Listing) error {
 			listing.Latitude, listing.Longitude, listing.DistanceKm,
 			listing.Description, listing.Broker, listing.Contact,
 			listing.FirstSeen, listing.LastSeen, listing.IsActive,
-		).Scan(&listing.ID)
+		).Scan(&listing.ID, &listing.FirstSeen, &insertedNotifiedAt)
 
 		if err != nil {
 			return fmt.Errorf("failed to insert listing: %w", err)
 		}
+		listing.NotifiedAt = nullTimePtr(insertedNotifiedAt)
 
 		return nil
 	} else if err != nil {
@@ -92,6 +126,7 @@ func (db *DB) SaveListing(listing *models.Listing) error {
 	// Existing listing - update
 	listing.ID = existingID
 	listing.FirstSeen = firstSeen
+	listing.NotifiedAt = nullTimePtr(notifiedAt)
 	listing.LastSeen = now
 	listing.IsActive = true
 
@@ -116,6 +151,42 @@ func (db *DB) SaveListing(listing *models.Listing) error {
 	return err
 }
 
+// SetLength stores a listing's length.
+func (db *DB) SetLength(id int64, lengthFt, lengthM float64) error {
+	_, err := db.conn.Exec(
+		"UPDATE listings SET length_ft = $1, length_m = $2 WHERE id = $3",
+		lengthFt, lengthM, id,
+	)
+	return err
+}
+
+// MarkInactiveByID retires a single listing.
+func (db *DB) MarkInactiveByID(id int64) error {
+	_, err := db.conn.Exec("UPDATE listings SET is_active = false WHERE id = $1", id)
+	return err
+}
+
+// MarkNotified records that the given listings have been emailed, so later runs
+// do not email them again.
+func (db *DB) MarkNotified(ids []int64) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	_, err := db.conn.Exec(
+		"UPDATE listings SET notified_at = $1 WHERE id = ANY($2)",
+		time.Now(), pq.Array(ids),
+	)
+	return err
+}
+
+func nullTimePtr(t sql.NullTime) *time.Time {
+	if !t.Valid {
+		return nil
+	}
+	v := t.Time
+	return &v
+}
+
 // GetNewListings returns listings first seen after the given time
 func (db *DB) GetNewListings(since time.Time) ([]*models.Listing, error) {
 	rows, err := db.conn.Query(`
@@ -124,7 +195,7 @@ func (db *DB) GetNewListings(since time.Time) ([]*models.Listing, error) {
 			   price, currency, country, location,
 			   latitude, longitude, distance_km,
 			   description, broker, contact,
-			   first_seen, last_seen, is_active
+			   first_seen, last_seen, is_active, notified_at
 		FROM listings
 		WHERE first_seen > $1 AND is_active = true
 		ORDER BY first_seen DESC
@@ -146,7 +217,7 @@ func (db *DB) GetAllActiveListings() ([]*models.Listing, error) {
 			   price, currency, country, location,
 			   latitude, longitude, distance_km,
 			   description, broker, contact,
-			   first_seen, last_seen, is_active
+			   first_seen, last_seen, is_active, notified_at
 		FROM listings
 		WHERE is_active = true
 		ORDER BY first_seen DESC
@@ -160,39 +231,32 @@ func (db *DB) GetAllActiveListings() ([]*models.Listing, error) {
 	return db.scanListings(rows)
 }
 
-// MarkInactive marks listings as inactive if not seen recently
-func (db *DB) MarkInactive(source string, seenIDs []string) error {
+// MarkInactive marks every listing from a source inactive except the ones just
+// seen, and reports how many it retired. Passing an empty seenIDs retires the
+// source's entire inventory, so callers must be sure that is what they mean.
+func (db *DB) MarkInactive(source string, seenIDs []string) (int64, error) {
 	if len(seenIDs) == 0 {
 		// Mark all from this source as inactive
-		_, err := db.conn.Exec(
-			"UPDATE listings SET is_active = false WHERE source = $1",
+		result, err := db.conn.Exec(
+			"UPDATE listings SET is_active = false WHERE source = $1 AND is_active = true",
 			source,
 		)
-		return err
-	}
-
-	// Build placeholders for IN clause
-	placeholders := ""
-	for i := range seenIDs {
-		if i > 0 {
-			placeholders += ","
+		if err != nil {
+			return 0, err
 		}
-		placeholders += fmt.Sprintf("$%d", i+2)
+		return result.RowsAffected()
 	}
 
-	query := fmt.Sprintf(
-		"UPDATE listings SET is_active = false WHERE source = $1 AND listing_id NOT IN (%s)",
-		placeholders,
+	// "<> ALL($2)" is NOT IN with a single array parameter, which keeps large
+	// sources well clear of PostgreSQL's 65535 parameter limit.
+	result, err := db.conn.Exec(
+		"UPDATE listings SET is_active = false WHERE source = $1 AND is_active = true AND listing_id <> ALL($2)",
+		source, pq.Array(seenIDs),
 	)
-
-	args := make([]interface{}, len(seenIDs)+1)
-	args[0] = source
-	for i, id := range seenIDs {
-		args[i+1] = id
+	if err != nil {
+		return 0, err
 	}
-
-	_, err := db.conn.Exec(query, args...)
-	return err
+	return result.RowsAffected()
 }
 
 // GetStats returns statistics about listings
@@ -232,6 +296,7 @@ func (db *DB) scanListings(rows *sql.Rows) ([]*models.Listing, error) {
 
 	for rows.Next() {
 		listing := &models.Listing{}
+		var notifiedAt sql.NullTime
 		err := rows.Scan(
 			&listing.ID, &listing.ListingID, &listing.Source, &listing.URL,
 			&listing.Title, &listing.Manufacturer, &listing.Model, &listing.Year,
@@ -239,11 +304,12 @@ func (db *DB) scanListings(rows *sql.Rows) ([]*models.Listing, error) {
 			&listing.Price, &listing.Currency, &listing.Country, &listing.Location,
 			&listing.Latitude, &listing.Longitude, &listing.DistanceKm,
 			&listing.Description, &listing.Broker, &listing.Contact,
-			&listing.FirstSeen, &listing.LastSeen, &listing.IsActive,
+			&listing.FirstSeen, &listing.LastSeen, &listing.IsActive, &notifiedAt,
 		)
 		if err != nil {
 			return nil, err
 		}
+		listing.NotifiedAt = nullTimePtr(notifiedAt)
 		listings = append(listings, listing)
 	}
 

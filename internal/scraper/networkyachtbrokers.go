@@ -31,8 +31,11 @@ func NewNetworkYachtBrokersScraper(cfg *config.ScraperConfig) *NetworkYachtBroke
 func (nyb *NetworkYachtBrokersScraper) Scrape(ctx context.Context, criteria *models.SearchCriteria) ([]*models.Listing, error) {
 	var allListings []*models.Listing
 
-	// Search for each model variant
-	for _, model := range criteria.Models {
+	modelsToSearch := criteria.Models
+	if len(modelsToSearch) == 0 {
+		modelsToSearch = []string{""}
+	}
+	for _, model := range modelsToSearch {
 		listings, err := nyb.scrapeModel(ctx, model, criteria)
 		if err != nil {
 			log.Printf("NetworkYachtBrokers: error scraping %s: %v", model, err)
@@ -172,16 +175,16 @@ func (nyb *NetworkYachtBrokersScraper) parseListingCard(s *goquery.Selection) *m
 		// Title line contains boat manufacturer and often a year (4 digits)
 		// Skip known non-title lines
 		if line != "" && listing.Title == "" &&
-		   !strings.Contains(line, "£") && !strings.Contains(line, "€") && !strings.Contains(line, "$") &&
-		   !strings.Contains(line, "Download") && !strings.Contains(line, "Share") &&
-		   !strings.Contains(line, "View Boat") && !strings.Contains(line, "New Listing") &&
-		   !strings.Contains(line, "Sold") && !strings.Contains(line, "Open to Offers") &&
-		   !strings.Contains(line, "Reduced") && !strings.Contains(line, "Price") &&
-		   len(line) > 10 && // Title should be reasonably long
-		   (strings.Contains(strings.ToLower(line), "westerly") ||
-		    strings.Contains(strings.ToLower(line), "moody") ||
-		    strings.Contains(strings.ToLower(line), "southerly") ||
-		    regexp.MustCompile(`\d{2,}`).MatchString(line)) { // Contains model number or year
+			!strings.Contains(line, "£") && !strings.Contains(line, "€") && !strings.Contains(line, "$") &&
+			!strings.Contains(line, "Download") && !strings.Contains(line, "Share") &&
+			!strings.Contains(line, "View Boat") && !strings.Contains(line, "New Listing") &&
+			!strings.Contains(line, "Sold") && !strings.Contains(line, "Open to Offers") &&
+			!strings.Contains(line, "Reduced") && !strings.Contains(line, "Price") &&
+			len(line) > 10 && // Title should be reasonably long
+			(strings.Contains(strings.ToLower(line), "westerly") ||
+				strings.Contains(strings.ToLower(line), "moody") ||
+				strings.Contains(strings.ToLower(line), "southerly") ||
+				regexp.MustCompile(`\d{2,}`).MatchString(line)) { // Contains model number or year
 			listing.Title = line
 			break
 		}

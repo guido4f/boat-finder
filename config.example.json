@@ -4,13 +4,13 @@
     "conn_string": "host=localhost port=5432 user=boat_finder password=YOUR_PASSWORD dbname=boat_finder sslmode=disable"
   },
   "scraper": {
-    "user_agent": "BoatFinder/1.0 (Boat listing monitor)",
-    "rate_limit": 20,
+    "user_agent": "Mozilla/5.0 (compatible; BoatFinder/1.0; boat listing monitor)",
+    "rate_limit": 60,
     "timeout": 30,
     "max_retries": 3,
-    "enabled_sites": ["apolloduck", "yachtworld", "boats.com", "networkyachtbrokers", "moodyowners", "westerlyowners", "southerlybrokerage"],
+    "enabled_sites": ["apolloduck", "yachtworld", "boats.com", "networkyachtbrokers", "moodyowners", "westerlyowners", "southerlybrokerage", "hallbergrassyowners", "beneteauowners", "hanseowners", "jeanneauowners", "vividbluemarine", "clarkeandcarter", "parkeradams", "clippermarine", "plymouthyachtsales", "peterkeatsboats", "boatshed", "itchenorbrokerage", "ancasta", "harbouryachts", "yachtsnet", "boatpoint", "rightboat", "rbsmarine", "davidmorrisboats", "seakers", "theyachtmarket", "berthon", "burtonwaters", "inspirationmarine", "watersideboatsales"],
     "respect_robots": true,
-    "concurrent_sites": 3
+    "concurrent_sites": 8
   },
   "notification": {
     "log_file": "logs/scraper.log",
@@ -26,10 +26,13 @@
     "smtp_use_starttls": false
   },
   "search": {
-    "models": ["Moody 376", "Moody 38", "Westerly Seahawk 34"],
+    "models": [],
+    "boat_type": "sail",
+    "min_length_ft": 35,
+    "max_price": 130000,
     "keel_types": [],
-    "max_draft": 1.5,
-    "min_year": 1980,
-    "max_year": 2025
+    "max_draft": 0,
+    "min_year": 0,
+    "max_year": 0
   }
 }

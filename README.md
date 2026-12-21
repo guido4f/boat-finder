@@ -12,6 +12,11 @@ A comprehensive boat listing scraper and notification system that monitors multi
   - Moody Owners Forum
   - Westerly Owners
   - Southerly Brokerage
+  - Hallberg-Rassy Owners Association classifieds
+  - Beneteau UK Owners Association sale forum
+  - myHanse owner forum
+  - Jeanneau owner forum
+  - Broker indexes including Vivid Blue Marine, Clarke & Carter, Parker Adams, Clipper Marine, Plymouth Yacht Sales, Peter Keats Boats, Boatshed, Itchenor Brokerage, Ancasta, Harbour Yachts, Yachtsnet, Boatpoint, Rightboat, RBS Marine, David Morris Boats, Seakers, The Yacht Market, Berthon, Burton Waters, Inspiration Marine, and Waterside Boat Sales
 
 - **Smart Filtering**: Search by model, keel type, draft, year, and more
 - **Email Notifications**: HTML email alerts with new listings sorted by distance
@@ -76,7 +81,7 @@ make build
 Edit `config.json` to customize:
 
 - **Database**: PostgreSQL connection or SQLite path
-- **Search Criteria**: Models, keel types, draft limits, year range
+- **Search Criteria**: Optional model list, minimum boat length (default 35 ft), maximum price (default £130,000), keel types, draft limits, year range
 - **Email**: SMTP settings and recipient
 - **Scraping**: Rate limits, enabled sites, user agent
 
@@ -88,6 +93,17 @@ See `config.example.json` for full configuration options.
 
 ```bash
 ./build/boat-finder -once -config config.json
+```
+
+### Seed Without Emailing
+
+When a source starts returning its whole catalogue instead of only its newest
+adverts, the next run would email every matching boat it has never notified.
+Run a seed first: it scrapes and saves as normal, but records the matches as
+notified instead of emailing them.
+
+```bash
+./build/boat-finder -seed -config config.json
 ```
 
 ### Continuous Mode

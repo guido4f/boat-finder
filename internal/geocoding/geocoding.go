@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -25,6 +26,19 @@ type Geocoder struct {
 	// Rate limiting - Nominatim requires max 1 req/sec
 	lastRequest time.Time
 	minInterval time.Duration
+	// Lookups are cached, failures included. Broker locations repeat constantly
+	// ("Lymington", "Hamble") and at one request per second an uncached run
+	// spends minutes re-asking the same questions.
+	mu    sync.Mutex
+	cache map[string]geocodeResult
+	// baseURL is the Nominatim search endpoint; overridable in tests
+	baseURL string
+}
+
+// geocodeResult is a remembered lookup, successful or not
+type geocodeResult struct {
+	lat, lon float64
+	err      error
 }
 
 // NominatimResult represents a geocoding result from Nominatim
@@ -42,6 +56,8 @@ func NewGeocoder(userAgent string) *Geocoder {
 		},
 		userAgent:   userAgent,
 		minInterval: 1 * time.Second, // Nominatim rate limit
+		cache:       make(map[string]geocodeResult),
+		baseURL:     "https://nominatim.openstreetmap.org/search",
 	}
 }
 
@@ -51,6 +67,22 @@ func (g *Geocoder) Geocode(location string) (lat, lon float64, err error) {
 		return 0, 0, fmt.Errorf("empty location")
 	}
 
+	key := strings.ToLower(strings.TrimSpace(location))
+	g.mu.Lock()
+	cached, ok := g.cache[key]
+	g.mu.Unlock()
+	if ok {
+		return cached.lat, cached.lon, cached.err
+	}
+
+	// remember records the outcome so the same location is never looked up twice
+	remember := func(lat, lon float64, err error) (float64, float64, error) {
+		g.mu.Lock()
+		g.cache[key] = geocodeResult{lat: lat, lon: lon, err: err}
+		g.mu.Unlock()
+		return lat, lon, err
+	}
+
 	// Respect rate limiting
 	timeSinceLastRequest := time.Since(g.lastRequest)
 	if timeSinceLastRequest < g.minInterval {
@@ -58,13 +90,12 @@ func (g *Geocoder) Geocode(location string) (lat, lon float64, err error) {
 	}
 
 	// Build request URL
-	baseURL := "https://nominatim.openstreetmap.org/search"
 	params := url.Values{}
 	params.Set("q", location)
 	params.Set("format", "json")
 	params.Set("limit", "1")
 
-	requestURL := fmt.Sprintf("%s?%s", baseURL, params.Encode())
+	requestURL := fmt.Sprintf("%s?%s", g.baseURL, params.Encode())
 
 	// Create request with required User-Agent header
 	req, err := http.NewRequest("GET", requestURL, nil)
@@ -98,22 +129,22 @@ func (g *Geocoder) Geocode(location string) (lat, lon float64, err error) {
 	}
 
 	if len(results) == 0 {
-		return 0, 0, fmt.Errorf("no results found for location: %s", location)
+		return remember(0, 0, fmt.Errorf("no results found for location: %s", location))
 	}
 
 	// Parse coordinates from first result
 	result := results[0]
 	var parsedLat, parsedLon float64
 	if _, err := fmt.Sscanf(result.Lat, "%f", &parsedLat); err != nil {
-		return 0, 0, fmt.Errorf("failed to parse latitude: %w", err)
+		return remember(0, 0, fmt.Errorf("failed to parse latitude: %w", err))
 	}
 	if _, err := fmt.Sscanf(result.Lon, "%f", &parsedLon); err != nil {
-		return 0, 0, fmt.Errorf("failed to parse longitude: %w", err)
+		return remember(0, 0, fmt.Errorf("failed to parse longitude: %w", err))
 	}
 
 	log.Printf("Geocoded '%s' -> %s (%.4f, %.4f)", location, result.DisplayName, parsedLat, parsedLon)
 
-	return parsedLat, parsedLon, nil
+	return remember(parsedLat, parsedLon, nil)
 }
 
 // CalculateDistance calculates the distance in kilometers between two GPS coordinates

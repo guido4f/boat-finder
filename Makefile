@@ -1,4 +1,4 @@
-.PHONY: build clean deploy install-remote setup-db run test help
+.PHONY: build clean deploy deploy-config digest-remote probe-remote install-remote setup-db run test help
 
 # Variables
 REMOTE_USER := james
@@ -6,6 +6,7 @@ REMOTE_HOST := 192.168.1.20
 REMOTE_PATH := /opt/boat-finder
 BINARY_NAME := boat-finder
 QUERY_BINARY := boat-query
+PROBE_BINARY := probe-site
 BUILD_DIR := ./build
 
 # Build configuration
@@ -37,18 +38,28 @@ clean: ## Clean build artifacts
 	@rm -rf $(BUILD_DIR)
 	@rm -f $(BINARY_NAME) $(QUERY_BINARY)
 
-deploy: build ## Build and deploy to remote server
+deploy: build ## Build and deploy to remote server (leaves the remote config.json alone)
 	@echo "Deploying to $(REMOTE_USER)@$(REMOTE_HOST):$(REMOTE_PATH)..."
 	ssh $(REMOTE_USER)@$(REMOTE_HOST) "mkdir -p $(REMOTE_PATH)/{bin,logs,data,db/migrations}"
 	scp $(BUILD_DIR)/$(BINARY_NAME) $(REMOTE_USER)@$(REMOTE_HOST):$(REMOTE_PATH)/bin/
 	scp $(BUILD_DIR)/$(QUERY_BINARY) $(REMOTE_USER)@$(REMOTE_HOST):$(REMOTE_PATH)/bin/
-	scp config.json $(REMOTE_USER)@$(REMOTE_HOST):$(REMOTE_PATH)/
 	scp liquibase.properties $(REMOTE_USER)@$(REMOTE_HOST):$(REMOTE_PATH)/
 	scp db/changelog.xml $(REMOTE_USER)@$(REMOTE_HOST):$(REMOTE_PATH)/db/
 	scp db/migrations/*.xml $(REMOTE_USER)@$(REMOTE_HOST):$(REMOTE_PATH)/db/migrations/
 	scp scripts/*.sh $(REMOTE_USER)@$(REMOTE_HOST):$(REMOTE_PATH)/
 	ssh $(REMOTE_USER)@$(REMOTE_HOST) "chmod +x $(REMOTE_PATH)/*.sh $(REMOTE_PATH)/bin/*"
 	@echo "Deployment complete!"
+	@echo "config.json was left untouched - run 'make deploy-config' if you changed it locally."
+
+deploy-config: ## Overwrite the remote config.json with your local copy (holds SMTP secrets)
+	@test -f config.json || { \
+		echo "No local config.json - it is gitignored, so the server's copy is the only one."; \
+		echo "Edit it in place instead:"; \
+		echo "  ssh $(REMOTE_USER)@$(REMOTE_HOST) 'nano $(REMOTE_PATH)/config.json'"; \
+		exit 1; \
+	}
+	@echo "Overwriting $(REMOTE_PATH)/config.json with the local copy..."
+	scp config.json $(REMOTE_USER)@$(REMOTE_HOST):$(REMOTE_PATH)/
 
 install-remote: ## Install database and Liquibase on remote server
 	@echo "Installing PostgreSQL and Liquibase on remote server..."
@@ -78,6 +89,17 @@ migrate-remote: ## Run Liquibase migrations on remote server
 
 run-remote: ## Run the scraper once on remote server
 	ssh $(REMOTE_USER)@$(REMOTE_HOST) "cd $(REMOTE_PATH) && ./run.sh -once"
+
+probe-remote: ## Render a URL on the server and report how it can be scraped (URL=... [FRAGMENT=...])
+	@test -n "$(URL)" || { echo "usage: make probe-remote URL=https://... [FRAGMENT=/boat-for-sale/]"; exit 1; }
+	@echo "Building probe..."
+	@mkdir -p $(BUILD_DIR)
+	GOOS=linux GOARCH=amd64 $(GO) build -ldflags "$(LDFLAGS)" -o $(BUILD_DIR)/$(PROBE_BINARY) ./cmd/probe-site
+	scp $(BUILD_DIR)/$(PROBE_BINARY) $(REMOTE_USER)@$(REMOTE_HOST):$(REMOTE_PATH)/bin/
+	ssh $(REMOTE_USER)@$(REMOTE_HOST) "cd $(REMOTE_PATH) && ./bin/$(PROBE_BINARY) '$(URL)' '$(FRAGMENT)'"
+
+digest-remote: ## Email a digest of all currently available boats (ARGS="-since 72h" to catch up)
+	ssh $(REMOTE_USER)@$(REMOTE_HOST) "cd $(REMOTE_PATH) && ./bin/$(BINARY_NAME) -config $(REMOTE_PATH)/config.json -digest $(ARGS)"
 
 logs: ## View remote logs
 	ssh $(REMOTE_USER)@$(REMOTE_HOST) "tail -100 $(REMOTE_PATH)/logs/scraper.log"

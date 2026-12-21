@@ -4,13 +4,14 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 
-	"github.com/PuerkitoBio/goquery"
 	"boat-finder/internal/config"
 	"boat-finder/internal/models"
+	"github.com/PuerkitoBio/goquery"
 )
 
 // ApolloDuckScraper scrapes Apollo Duck
@@ -25,82 +26,204 @@ func NewApolloDuckScraper(cfg *config.ScraperConfig) *ApolloDuckScraper {
 	}
 }
 
-// Scrape implements the Scraper interface
-func (ad *ApolloDuckScraper) Scrape(ctx context.Context, criteria *models.SearchCriteria) ([]*models.Listing, error) {
-	var allListings []*models.Listing
+const (
+	// apolloDuckPageSize is how many adverts each index page is asked for. The
+	// site's own links ask for ten; it serves a hundred just as readily, which
+	// is a tenth of the requests for the same sweep.
+	apolloDuckPageSize = 100
+	// apolloDuckMaxPages bounds a single index crawl. The sailing-yacht index
+	// ran to between 2,000 and 4,000 adverts in November 2026, so this leaves
+	// ample room while stopping a site fault from walking on forever.
+	apolloDuckMaxPages = 80
+	// apolloDuckCards matches every kind of advert card. Paid, standard and
+	// free adverts each have their own class; reading only the paid one
+	// dropped about one boat in fourteen.
+	apolloDuckCards = "div._FeatureAdPanel, div._StandardAdPanel, div._FreeAdPanel"
+	// apolloDuckSailIndex is every sailing yacht on the site, newest first.
+	apolloDuckSailIndex = "https://www.apolloduck.com/boats-for-sale/sailing-yachts"
+	// apolloDuckAllIndex is every advert of every kind, newest first.
+	apolloDuckAllIndex = "https://www.apolloduck.com/boats/"
+)
 
-	// Search for each model variant
-	for _, model := range criteria.Models {
-		listings, err := ad.scrapeModel(ctx, model, criteria)
-		if err != nil {
-			log.Printf("ApolloDuck: error scraping %s: %v", model, err)
-			continue
+// pageFetcher loads one page. The crawl takes it as a parameter so that it can
+// be exercised against saved pages.
+type pageFetcher func(ctx context.Context, url string) (*goquery.Document, error)
+
+// Scrape walks each index to its end. It used to read only the first page of
+// /boats/ - the ten newest adverts of every kind - so a sailing yacht posted a
+// few hours before the daily run was never seen at all.
+//
+// A crawl that stops short still returns what it collected, together with
+// ErrIncomplete, so that those boats are saved but the rest of the source is
+// not retired on the strength of a partial view.
+func (ad *ApolloDuckScraper) Scrape(ctx context.Context, criteria *models.SearchCriteria) ([]*models.Listing, error) {
+	var starts []string
+	if len(criteria.Models) == 0 {
+		starts = []string{apolloDuckIndexURL(criteria.BoatType)}
+	} else {
+		for _, model := range criteria.Models {
+			starts = append(starts, ad.buildSearchURL(model))
 		}
-		allListings = append(allListings, listings...)
 	}
 
-	return allListings, nil
+	seen := make(map[string]bool)
+	var all []*models.Listing
+	var shortfall error
+	for _, start := range starts {
+		listings, err := ad.crawl(ctx, ad.FetchPage, start, seen)
+		all = append(all, listings...)
+		if err != nil {
+			log.Printf("ApolloDuck: crawl of %s stopped early: %v", start, err)
+			shortfall = err
+		}
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	if shortfall != nil {
+		return all, fmt.Errorf("%w: %v", ErrIncomplete, shortfall)
+	}
+	return all, nil
 }
 
-// scrapeModel scrapes listings for a specific model
-func (ad *ApolloDuckScraper) scrapeModel(ctx context.Context, model string, criteria *models.SearchCriteria) ([]*models.Listing, error) {
-	// Build search URL
-	searchURL := ad.buildSearchURL(model)
-	log.Printf("ApolloDuck: fetching %s", searchURL)
+// apolloDuckIndexURL picks the index to sweep when no models are configured.
+func apolloDuckIndexURL(boatType string) string {
+	if strings.EqualFold(boatType, "sail") {
+		return apolloDuckSailIndex
+	}
+	return apolloDuckAllIndex
+}
 
-	doc, err := ad.FetchPage(ctx, searchURL)
+// crawl reads one index from its first page to its last. It returns an error
+// only when it did not reach the end; the listings gathered before that are
+// returned either way. Boats already in seen are skipped, so overlapping
+// indexes do not report a boat twice.
+func (ad *ApolloDuckScraper) crawl(ctx context.Context, fetch pageFetcher, start string, seen map[string]bool) ([]*models.Listing, error) {
+	log.Printf("ApolloDuck: fetching %s", start)
+	doc, err := fetch(ctx, start)
 	if err != nil {
 		return nil, err
 	}
+	listings := ad.parseIndexPage(doc, seen)
 
-	var listings []*models.Listing
-
-	// Parse search results - ApolloDuck uses _FeatureAdPanel class
-	selectors := []string{
-		"div._FeatureAdPanel",
-		"div.galleryPanels div._FeatureAdPanel",
+	// The first page's own "next" link carries whatever the index needs - a
+	// category id, a make id, a dealer id - so it is reused as the template
+	// for every later page rather than building page URLs from scratch.
+	template, ok := apolloDuckPageTemplate(doc, start)
+	if !ok {
+		log.Printf("ApolloDuck: %s has a single page, %d boats", start, len(listings))
+		return listings, nil
 	}
 
-	foundCount := 0
-	for _, selector := range selectors {
-		selection := doc.Find(selector)
-		if selection.Length() > 0 {
-			log.Printf("ApolloDuck: found %d elements with selector '%s'", selection.Length(), selector)
-			foundCount += selection.Length()
-
-			selection.Each(func(i int, s *goquery.Selection) {
-				listing := ad.parseListingCard(s)
-				if listing == nil {
-					log.Printf("ApolloDuck: parseListingCard returned nil for element %d", i)
-					return
-				}
-
-				log.Printf("ApolloDuck: parsed listing - Title: '%s', URL: '%s'", listing.Title, listing.URL)
-
-				// Store all listings without filtering - filtering will be done via queries later
-				listings = append(listings, listing)
-			})
-
-			if len(listings) > 0 {
-				break
-			}
+	for page := 0; page < apolloDuckMaxPages; page++ {
+		if err := ctx.Err(); err != nil {
+			return listings, err
+		}
+		offset := page * apolloDuckPageSize
+		pageURL := apolloDuckPageURL(template, offset)
+		doc, err := fetch(ctx, pageURL)
+		if err != nil {
+			return listings, fmt.Errorf("page %d (%s): %w", page+1, pageURL, err)
+		}
+		listings = append(listings, ad.parseIndexPage(doc, seen)...)
+		if !apolloDuckHasPageAfter(doc, pageURL, offset) {
+			log.Printf("ApolloDuck: reached the end of %s after %d pages, %d boats", start, page+1, len(listings))
+			return listings, nil
 		}
 	}
+	return listings, fmt.Errorf("stopped at the %d-page limit without reaching the end", apolloDuckMaxPages)
+}
 
-	if foundCount == 0 {
-		log.Printf("ApolloDuck: WARNING - no listing elements found on page")
-		boatLinks := doc.Find("a[href*='/boat']")
-		log.Printf("ApolloDuck: found %d links containing '/boat'", boatLinks.Length())
+// parseIndexPage reads every advert card on an index page.
+func (ad *ApolloDuckScraper) parseIndexPage(doc *goquery.Document, seen map[string]bool) []*models.Listing {
+	var listings []*models.Listing
+	cards := doc.Find(apolloDuckCards)
+	cards.Each(func(_ int, s *goquery.Selection) {
+		listing := ad.parseListingCard(s)
+		if listing == nil || seen[listing.ListingID] {
+			return
+		}
+		seen[listing.ListingID] = true
+		listings = append(listings, listing)
+	})
+	if cards.Length() == 0 {
+		log.Printf("ApolloDuck: WARNING - no advert cards on page (%d links containing '/boat')", doc.Find("a[href*='/boat']").Length())
 	}
+	return listings
+}
 
-	return listings, nil
+// apolloDuckPageTemplate finds a pagination link on an index page: one that
+// carries a "next" offset.
+func apolloDuckPageTemplate(doc *goquery.Document, pageURL string) (*url.URL, bool) {
+	var template *url.URL
+	doc.Find("a[href*='next=']").EachWithBreak(func(_ int, a *goquery.Selection) bool {
+		if link := apolloDuckPageLink(a, pageURL); link != nil {
+			template = link
+			return false
+		}
+		return true
+	})
+	return template, template != nil
+}
+
+// apolloDuckHasPageAfter reports whether the page links on to an offset beyond
+// the one it shows. The last page links back to earlier pages only.
+func apolloDuckHasPageAfter(doc *goquery.Document, pageURL string, offset int) bool {
+	found := false
+	doc.Find("a[href*='next=']").EachWithBreak(func(_ int, a *goquery.Selection) bool {
+		if link := apolloDuckPageLink(a, pageURL); link != nil {
+			if n, err := strconv.Atoi(link.Query().Get("next")); err == nil && n > offset {
+				found = true
+				return false
+			}
+		}
+		return true
+	})
+	return found
+}
+
+// apolloDuckPageLink resolves a link if it is a page of the same index: same
+// host and path, with a numeric "next" offset.
+func apolloDuckPageLink(a *goquery.Selection, pageURL string) *url.URL {
+	href, _ := a.Attr("href")
+	base, err := url.Parse(pageURL)
+	if err != nil {
+		return nil
+	}
+	target, err := url.Parse(href)
+	if err != nil {
+		return nil
+	}
+	link := base.ResolveReference(target)
+	if !strings.EqualFold(link.Host, base.Host) || strings.TrimRight(link.Path, "/") != strings.TrimRight(base.Path, "/") {
+		return nil
+	}
+	if _, err := strconv.Atoi(link.Query().Get("next")); err != nil {
+		return nil
+	}
+	link.Fragment = ""
+	return link
+}
+
+// apolloDuckPageURL is the template moved to the given offset, at full page
+// size.
+func apolloDuckPageURL(template *url.URL, offset int) string {
+	u := *template
+	q := u.Query()
+	q.Set("next", strconv.Itoa(offset))
+	q.Set("limit", strconv.Itoa(apolloDuckPageSize))
+	u.RawQuery = q.Encode()
+	return u.String()
 }
 
 // buildSearchURL builds the search URL for a given model
 func (ad *ApolloDuckScraper) buildSearchURL(model string) string {
 	// Apollo Duck search URL format: https://www.apolloduck.com/boats/{make}/{model}
 	// Example: https://www.apolloduck.com/boats/moody/37
-	baseURL := "https://www.apolloduck.com/boats/"
+	baseURL := apolloDuckAllIndex
+	if strings.TrimSpace(model) == "" {
+		return baseURL
+	}
 
 	// Parse model into make and model
 	parts := strings.Fields(model)
@@ -159,32 +282,39 @@ func (ad *ApolloDuckScraper) parseListingCard(s *goquery.Selection) *models.List
 		return nil
 	}
 
-	// Extract title - ApolloDuck uses ._FeatureTitle class
-	listing.Title = strings.TrimSpace(s.Find("a._FeatureTitle").Text())
-	if listing.Title == "" {
-		// Fallback to first link
-		listing.Title = strings.TrimSpace(s.Find("a").First().Text())
+	// Extract title. A paid advert's title is the boat's name alone; standard
+	// and free adverts put the price in it too, as "For Sale: Moody 33 mk1 -
+	// £10,400", which is trimmed off.
+	rawTitle := cleanListingText(s.Find("a._FeatureTitle").Text())
+	if rawTitle == "" {
+		rawTitle = cleanListingText(s.Find("._PanelTitle a").First().Text())
 	}
+	if rawTitle == "" {
+		// Fallback to first link
+		rawTitle = cleanListingText(s.Find("a").First().Text())
+	}
+	listing.Title = cleanApolloDuckTitle(rawTitle)
 
 	// Extract manufacturer and model
 	listing.Manufacturer = extractManufacturer(listing.Title)
 	listing.Model = extractModelName(listing.Title, listing.Manufacturer)
 
-	// Extract year - try from spec table or title
-	yearText := s.Find("._PanelSpecData").First().Text()
-	if year, err := strconv.Atoi(strings.TrimSpace(yearText)); err == nil {
-		listing.Year = year
-	} else {
-		// Try to extract year from title
-		re := regexp.MustCompile(`\b(19|20)\d{2}\b`)
-		if matches := re.FindStringSubmatch(listing.Title); len(matches) > 0 {
-			if year, err := strconv.Atoi(matches[0]); err == nil {
+	// Extract year - from its row in the spec table, else from the title
+	s.Find("._PanelSpecLabel").Each(func(_ int, label *goquery.Selection) {
+		if strings.Contains(strings.ToLower(label.Text()), "year") {
+			if year, err := strconv.Atoi(strings.TrimSpace(label.Next().Text())); err == nil {
 				listing.Year = year
 			}
 		}
+	})
+	if listing.Year == 0 {
+		if m := yearRE.FindString(listing.Title); m != "" {
+			listing.Year, _ = strconv.Atoi(m)
+		}
 	}
 
-	// Extract price - ApolloDuck uses ._FeaturePrice or ._PanelSpecData
+	// Extract price - ApolloDuck uses ._FeaturePrice, the spec table, or for
+	// a free advert only the title
 	priceText := s.Find("span._FeaturePrice").Text()
 	if priceText == "" {
 		// Try from spec table
@@ -194,11 +324,23 @@ func (ad *ApolloDuckScraper) parseListingCard(s *goquery.Selection) *models.List
 			}
 		})
 	}
+	if strings.TrimSpace(priceText) == "" {
+		if m := apolloDuckTitlePriceRE.FindStringSubmatch(rawTitle); m != nil {
+			priceText = m[1]
+		}
+	}
 	listing.Price, listing.Currency = extractPrice(priceText)
 
-	// Extract location - from spec table
+	// Extract location and length - from spec table. The length was never
+	// read, which left nine in ten Apollo Duck boats with no length at all;
+	// an unknown length cannot be filtered on, so dinghies, bowriders and
+	// narrowboats sailed through a 35ft minimum.
 	s.Find("._PanelSpecLabel").Each(func(i int, label *goquery.Selection) {
-		if strings.Contains(strings.ToLower(label.Text()), "location") {
+		labelText := strings.ToLower(label.Text())
+		if strings.Contains(labelText, "length") {
+			setLDLength(listing, strings.TrimSpace(label.Next().Text()))
+		}
+		if strings.Contains(labelText, "location") {
 			listing.Location = strings.TrimSpace(label.Next().Text())
 			// Extract country from location
 			listing.Country = extractCountry(listing.Location)
@@ -212,10 +354,25 @@ func (ad *ApolloDuckScraper) parseListingCard(s *goquery.Selection) *models.List
 	listing.KeelType = extractKeelType(listing.Description + " " + listing.Title)
 	extractDraftToListing(listing.Description, listing)
 
-	// Broker info not readily available in ApolloDuck listings
-	listing.Broker = ""
+	// A trade advert carries the broker's logo, named in its alt text; a
+	// private advert has none.
+	listing.Broker = strings.TrimSpace(s.Find("._PanelDealerLogo img").First().AttrOr("alt", ""))
 
 	return listing
+}
+
+var (
+	// apolloDuckTitlePriceRE is the price a standard or free advert appends to
+	// its title: "1983 Sabre 34 - US$27,900".
+	apolloDuckTitlePriceRE = regexp.MustCompile(`\s+-\s+((?:£|€|US\$|\$|[A-Z]{3}\s?)\s*[\d][\d,.]*)\s*$`)
+	// apolloDuckForSaleRE is the "For Sale:" a free advert's title opens with.
+	apolloDuckForSaleRE = regexp.MustCompile(`(?i)^for sale:\s*`)
+)
+
+// cleanApolloDuckTitle reduces an advert title to the boat's name.
+func cleanApolloDuckTitle(title string) string {
+	title = apolloDuckForSaleRE.ReplaceAllString(title, "")
+	return strings.TrimSpace(apolloDuckTitlePriceRE.ReplaceAllString(title, ""))
 }
 
 // matchesCriteria checks if a listing matches the search criteria
@@ -266,4 +423,31 @@ func (ad *ApolloDuckScraper) matchesCriteria(listing *models.Listing, criteria *
 	}
 
 	return true
+}
+
+// ApolloDuckDetailLength reads the "Length over all" field from an Apollo Duck
+// listing page, returning the boat's length in feet.
+func ApolloDuckDetailLength(doc *goquery.Document) (float64, bool) {
+	var feet float64
+	var found bool
+	doc.Find("td.featureSpecLabel").EachWithBreak(func(_ int, label *goquery.Selection) bool {
+		if !strings.Contains(strings.ToLower(label.Text()), "length") {
+			return true
+		}
+		feet, found = parseStatedLength(strings.TrimSpace(label.Next().Text()))
+		return !found
+	})
+	return feet, found
+}
+
+// ApolloDuckListingGone reports whether an Apollo Duck listing page no longer
+// shows the boat. A removed listing is not a 404: the site answers 200 with a
+// page of other boats of the same model, which carries their summary cards but
+// none of the listing's own spec table.
+//
+// Both halves are required, so an error or bot-check page - which has neither
+// - is never mistaken for a sold boat.
+func ApolloDuckListingGone(doc *goquery.Document) bool {
+	return doc.Find("td.featureSpecLabel").Length() == 0 &&
+		doc.Find("td.PanelSpecLabel").Length() > 0
 }

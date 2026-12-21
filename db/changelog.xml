@@ -7,5 +7,6 @@
 
     <include file="db/migrations/001_create_listings_table.xml"/>
     <include file="db/migrations/002_add_geocoding_fields.xml"/>
+    <include file="db/migrations/003_add_notified_at.xml"/>
 
 </databaseChangeLog>

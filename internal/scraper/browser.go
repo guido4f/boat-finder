@@ -16,13 +16,13 @@ import (
 
 // BrowserScraper provides browser-based scraping functionality for JavaScript-heavy sites
 type BrowserScraper struct {
-	name         string
-	baseURL      string
-	config       *config.ScraperConfig
-	pw           *playwright.Playwright
-	browser      playwright.Browser
-	rateLimiter  *time.Ticker
-	mutex        sync.Mutex
+	name          string
+	baseURL       string
+	config        *config.ScraperConfig
+	pw            *playwright.Playwright
+	browser       playwright.Browser
+	rateLimiter   *time.Ticker
+	mutex         sync.Mutex
 	isInitialized bool
 }
 
@@ -33,10 +33,10 @@ func NewBrowserScraper(name, baseURL string, cfg *config.ScraperConfig) *Browser
 	delay := time.Duration(delayMs) * time.Millisecond
 
 	return &BrowserScraper{
-		name:         name,
-		baseURL:      baseURL,
-		config:       cfg,
-		rateLimiter:  time.NewTicker(delay),
+		name:          name,
+		baseURL:       baseURL,
+		config:        cfg,
+		rateLimiter:   time.NewTicker(delay),
 		isInitialized: false,
 	}
 }
@@ -156,11 +156,11 @@ func (bs *BrowserScraper) FetchPage(ctx context.Context, url string) (*goquery.D
 
 	// Add extra HTTP headers to look more like a real browser
 	page.SetExtraHTTPHeaders(map[string]string{
-		"Accept":          "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
-		"Accept-Language": "en-US,en;q=0.9",
-		"Accept-Encoding": "gzip, deflate, br",
-		"DNT":             "1",
-		"Connection":      "keep-alive",
+		"Accept":                    "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+		"Accept-Language":           "en-US,en;q=0.9",
+		"Accept-Encoding":           "gzip, deflate, br",
+		"DNT":                       "1",
+		"Connection":                "keep-alive",
 		"Upgrade-Insecure-Requests": "1",
 	})
 
@@ -206,8 +206,8 @@ func (bs *BrowserScraper) FetchPage(ctx context.Context, url string) (*goquery.D
 
 	// Check for Cloudflare challenge
 	if strings.Contains(content, "challenge-platform") ||
-	   strings.Contains(content, "cf-chl-widget") ||
-	   strings.Contains(content, "Waiting for") && strings.Contains(content, "to respond") {
+		strings.Contains(content, "cf-chl-widget") ||
+		strings.Contains(content, "Waiting for") && strings.Contains(content, "to respond") {
 		log.Printf("%s: Cloudflare challenge detected, waiting...", bs.name)
 
 		// Wait longer for Cloudflare to complete

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <changeSet id="003-add-notified-at" author="claude">
+        <comment>
+            Record when a listing was emailed, so a boat is notified once it
+            matches rather than only on the day it was first seen. Existing
+            rows are backfilled as already notified so the first run after the
+            upgrade does not email the whole back catalogue; run
+            "boat-finder -digest -since 720h" to catch up on anything missed.
+        </comment>
+
+        <addColumn tableName="listings">
+            <column name="notified_at" type="TIMESTAMP">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+
+        <sql>UPDATE listings SET notified_at = first_seen WHERE notified_at IS NULL</sql>
+
+        <rollback>
+            <dropColumn tableName="listings" columnName="notified_at"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

@@ -30,8 +30,11 @@ func NewYachtWorldScraper(cfg *config.ScraperConfig) *YachtWorldScraper {
 func (yw *YachtWorldScraper) Scrape(ctx context.Context, criteria *models.SearchCriteria) ([]*models.Listing, error) {
 	var allListings []*models.Listing
 
-	// Search for each model variant
-	for _, model := range criteria.Models {
+	modelsToSearch := criteria.Models
+	if len(modelsToSearch) == 0 {
+		modelsToSearch = []string{""}
+	}
+	for _, model := range modelsToSearch {
 		listings, err := yw.scrapeModel(ctx, model, criteria)
 		if err != nil {
 			log.Printf("YachtWorld: error scraping %s: %v", model, err)
@@ -119,6 +122,9 @@ func (yw *YachtWorldScraper) scrapeModel(ctx context.Context, model string, crit
 func (yw *YachtWorldScraper) buildSearchURL(model string) string {
 	// YachtWorld search URL format: /boats-for-sale/condition-used/make-{make}/model-{model}/
 	baseURL := "https://www.yachtworld.com/boats-for-sale/condition-used/"
+	if strings.TrimSpace(model) == "" {
+		return baseURL
+	}
 
 	// Clean model name for URL
 	modelClean := strings.ToLower(strings.ReplaceAll(model, " ", "-"))
@@ -406,6 +412,8 @@ func extractCountry(location string) string {
 	return ""
 }
 
+var dotThousandsRE = regexp.MustCompile(`^\d{1,3}(?:\.\d{3})+$`)
+
 func extractPrice(priceText string) (*float64, string) {
 	priceText = strings.TrimSpace(priceText)
 	if priceText == "" {
@@ -426,6 +434,12 @@ func extractPrice(priceText string) (*float64, string) {
 	re := regexp.MustCompile(`[^\d,.]`)
 	price := re.ReplaceAllString(priceText, "")
 	price = strings.TrimSpace(price)
+
+	// European listings group thousands with dots: "110.000" is 110,000,
+	// not 110.
+	if dotThousandsRE.MatchString(price) {
+		price = strings.ReplaceAll(price, ".", "")
+	}
 
 	// Remove commas (thousands separator)
 	price = strings.ReplaceAll(price, ",", "")

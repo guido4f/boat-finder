@@ -4,7 +4,9 @@ import (
 	"crypto/tls"
 	"fmt"
 	"log"
+	"mime"
 	"net/smtp"
+	"os"
 	"sort"
 	"strings"
 	"time"
@@ -65,13 +67,63 @@ func (en *EmailNotifier) SendNewListings(listings []*models.Listing) error {
 	}
 
 	subject := fmt.Sprintf("🚤 %d New Boat Listing(s) Found - %s", len(listings), time.Now().Format("Jan 02, 2006"))
-	body := en.formatListings(listings)
+	body := en.formatListings(listings,
+		"🚤 New Boat Listings Found",
+		fmt.Sprintf("Found %d new boat(s) matching your search criteria", len(listings)))
 
 	return en.sendEmail(subject, body)
 }
 
-// formatListings creates HTML email body with boat listings
-func (en *EmailNotifier) formatListings(listings []*models.Listing) string {
+// SendDigest sends an email covering every boat currently on the market that
+// matches the search criteria, not just the ones seen for the first time.
+// A non-zero window narrows it to boats first seen within that period.
+func (en *EmailNotifier) SendDigest(listings []*models.Listing, window time.Duration) error {
+	if !en.config.EmailEnabled {
+		log.Println("Email notifications disabled, skipping")
+		return nil
+	}
+
+	if len(listings) == 0 {
+		log.Println("No available listings to send")
+		return nil
+	}
+
+	subject := fmt.Sprintf("⛵ %d Boat(s) Currently Available - %s", len(listings), time.Now().Format("Jan 02, 2006"))
+	subtitle := fmt.Sprintf("%d boat(s) currently on the market matching your search criteria", len(listings))
+	if window > 0 {
+		subject = fmt.Sprintf("⛵ %d Boat(s) Available - Catch-up for the last %s", len(listings), FormatWindow(window))
+		subtitle = fmt.Sprintf("%d boat(s) first seen in the last %s and still on the market", len(listings), FormatWindow(window))
+	}
+
+	return en.sendEmail(subject, en.formatListings(listings, "⛵ Boats Currently Available", subtitle))
+}
+
+// FormatWindow renders a lookback period the way a person would say it.
+// Duration's own formatting gives "72h0m0s", which reads like a machine fault
+// in a subject line.
+func FormatWindow(d time.Duration) string {
+	switch {
+	case d <= 0:
+		return ""
+	case d%(24*time.Hour) == 0:
+		days := int(d / (24 * time.Hour))
+		if days == 1 {
+			return "1 day"
+		}
+		return fmt.Sprintf("%d days", days)
+	case d%time.Hour == 0:
+		hours := int(d / time.Hour)
+		if hours == 1 {
+			return "1 hour"
+		}
+		return fmt.Sprintf("%d hours", hours)
+	default:
+		return d.String()
+	}
+}
+
+// formatListings creates the HTML email body for a set of boat listings
+func (en *EmailNotifier) formatListings(listings []*models.Listing, title, subtitle string) string {
 	// Sort listings: closest first (by distance), then undefined alphabetically by title
 	sort.Slice(listings, func(i, j int) bool {
 		// If both have distance, sort by distance (ascending)
@@ -113,8 +165,8 @@ body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
 <body>
 <div class="container">
 <div class="header">
-<h1>🚤 New Boat Listings Found</h1>
-<p>Found ` + fmt.Sprintf("%d", len(listings)) + ` new boat(s) matching your search criteria</p>
+<h1>` + title + `</h1>
+<p>` + subtitle + `</p>
 </div>
 `)
 
@@ -192,24 +244,38 @@ body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
 }
 
 // sendEmail sends an email using SMTP
+// buildMessage assembles the RFC 5322 message.
+//
+// Headers are written in a fixed order rather than iterated from a map, and the
+// subject is RFC 2047 encoded: a raw UTF-8 subject (ours start with an emoji)
+// is a spec violation, and strict mail systems respond by wrapping the whole
+// message as a message/rfc822 attachment instead of rendering it - which is how
+// a perfectly good email arrives as a .eml file to download.
+func (en *EmailNotifier) buildMessage(subject, htmlBody string) []byte {
+	headers := [][2]string{
+		{"From", en.config.SMTPFrom},
+		{"To", en.config.EmailRecipient},
+		{"Subject", mime.QEncoding.Encode("utf-8", subject)},
+		{"Date", time.Now().Format(time.RFC1123Z)},
+		{"Message-ID", fmt.Sprintf("<%d.%d@boat-finder>", time.Now().UnixNano(), os.Getpid())},
+		{"MIME-Version", "1.0"},
+		{"Content-Type", "text/html; charset=UTF-8"},
+	}
+
+	var b strings.Builder
+	for _, h := range headers {
+		fmt.Fprintf(&b, "%s: %s\r\n", h[0], h[1])
+	}
+	b.WriteString("\r\n")
+	b.WriteString(htmlBody)
+	return []byte(b.String())
+}
+
 func (en *EmailNotifier) sendEmail(subject, htmlBody string) error {
 	from := en.config.SMTPFrom
 	to := en.config.EmailRecipient
 
-	// Build message
-	headers := make(map[string]string)
-	headers["From"] = from
-	headers["To"] = to
-	headers["Subject"] = subject
-	headers["MIME-Version"] = "1.0"
-	headers["Content-Type"] = "text/html; charset=UTF-8"
-	headers["Date"] = time.Now().Format(time.RFC1123Z)
-
-	message := ""
-	for k, v := range headers {
-		message += fmt.Sprintf("%s: %s\r\n", k, v)
-	}
-	message += "\r\n" + htmlBody
+	message := en.buildMessage(subject, htmlBody)
 
 	// SMTP authentication - use LOGIN auth instead of PLAIN
 	auth := LoginAuth(en.config.SMTPUsername, en.config.SMTPPassword)
@@ -219,16 +285,16 @@ func (en *EmailNotifier) sendEmail(subject, htmlBody string) error {
 
 	// Use STARTTLS if enabled
 	if en.config.SMTPUseSTARTTLS {
-		return en.sendEmailSTARTTLS(addr, auth, from, []string{to}, []byte(message))
+		return en.sendEmailSTARTTLS(addr, auth, from, []string{to}, message)
 	}
 
 	// Use TLS if enabled
 	if en.config.SMTPUseTLS {
-		return en.sendEmailTLS(addr, auth, from, []string{to}, []byte(message))
+		return en.sendEmailTLS(addr, auth, from, []string{to}, message)
 	}
 
 	// Send without TLS
-	return smtp.SendMail(addr, auth, from, []string{to}, []byte(message))
+	return smtp.SendMail(addr, auth, from, []string{to}, message)
 }
 
 // sendEmailTLS sends email using TLS/SSL

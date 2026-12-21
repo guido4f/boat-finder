@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"sort"
 	"syscall"
 	"time"
 
@@ -21,22 +22,32 @@ import (
 const version = "1.0.0"
 
 func main() {
+	os.Exit(run())
+}
+
+// run holds the real entry point so that deferred cleanup — in particular
+// closing the browser scrapers — still happens on every exit path.
+func run() int {
 	// Parse command line flags
 	configPath := flag.String("config", "", "Path to configuration file")
 	showVersion := flag.Bool("version", false, "Show version information")
 	runOnce := flag.Bool("once", false, "Run once and exit (default: continuous mode)")
 	interval := flag.Duration("interval", 1*time.Hour, "Scraping interval in continuous mode")
+	digest := flag.Bool("digest", false, "Email a digest of every boat currently available that matches the search criteria, then exit")
+	since := flag.Duration("since", 0, "With -digest, only include boats first seen within this window (e.g. 72h)")
+	seed := flag.Bool("seed", false, "Run once, saving every boat and marking the matches as already notified without emailing them. For the first run after a source starts returning its whole back catalogue.")
 	flag.Parse()
 
 	if *showVersion {
 		fmt.Printf("Boat Finder v%s\n", version)
-		os.Exit(0)
+		return 0
 	}
 
 	// Load configuration
 	cfg, err := config.Load(*configPath)
 	if err != nil {
-		log.Fatalf("Failed to load configuration: %v", err)
+		log.Printf("Failed to load configuration: %v", err)
+		return 1
 	}
 
 	// Initialize database
@@ -47,18 +58,21 @@ func main() {
 	}
 	db, err := database.New(dbConnStr)
 	if err != nil {
-		log.Fatalf("Failed to initialize database: %v", err)
+		log.Printf("Failed to initialize database: %v", err)
+		return 1
 	}
 	defer db.Close()
 
 	// Initialize notifier
 	notifier, err := notification.New(&cfg.Notification)
 	if err != nil {
-		log.Fatalf("Failed to initialize notifier: %v", err)
+		log.Printf("Failed to initialize notifier: %v", err)
+		return 1
 	}
 
 	// Initialize scraper manager
 	scraperMgr := scraper.NewManager(cfg)
+	defer scraperMgr.Close()
 
 	// Set up signal handling for graceful shutdown
 	ctx, cancel := context.WithCancel(context.Background())
@@ -73,50 +87,182 @@ func main() {
 		cancel()
 	}()
 
+	// A digest reads what is already in the database; it never scrapes, so it is
+	// cheap and safe to re-run.
+	if *digest {
+		return runDigest(db, notifier, cfg, *since)
+	}
+
 	// Track time of last run for detecting new listings
 	lastRunTime := time.Now().Add(-24 * time.Hour) // Look back 24 hours on first run
 
-	if *runOnce {
+	if *runOnce || *seed {
 		// Run once and exit
 		notifier.NotifyInfo("Starting single scraping run...")
-		if err := runScrape(ctx, scraperMgr, db, notifier, lastRunTime, cfg); err != nil {
-			log.Fatalf("Scraping failed: %v", err)
+		if err := runScrape(ctx, scraperMgr, db, notifier, lastRunTime, cfg, *seed); err != nil {
+			notifier.NotifyError("Scraping", err)
+			return 1
 		}
 		notifier.NotifySuccess("Scraping completed successfully")
+		return 0
+	}
+
+	// Continuous mode
+	notifier.NotifyInfo(fmt.Sprintf("Starting continuous scraping mode (interval: %v)", *interval))
+
+	ticker := time.NewTicker(*interval)
+	defer ticker.Stop()
+
+	// Run immediately on startup
+	if err := runScrape(ctx, scraperMgr, db, notifier, lastRunTime, cfg, false); err != nil {
+		notifier.NotifyError("Scraping", err)
 	} else {
-		// Continuous mode
-		notifier.NotifyInfo(fmt.Sprintf("Starting continuous scraping mode (interval: %v)", *interval))
+		lastRunTime = time.Now()
+	}
 
-		ticker := time.NewTicker(*interval)
-		defer ticker.Stop()
-
-		// Run immediately on startup
-		if err := runScrape(ctx, scraperMgr, db, notifier, lastRunTime, cfg); err != nil {
-			notifier.NotifyError("Scraping", err)
-		} else {
-			lastRunTime = time.Now()
-		}
-
-		// Then run on interval
-		for {
-			select {
-			case <-ctx.Done():
-				notifier.NotifyInfo("Shutting down...")
-				return
-			case <-ticker.C:
-				notifier.NotifyInfo(fmt.Sprintf("Starting scheduled scrape at %s", time.Now().Format(time.RFC1123)))
-				if err := runScrape(ctx, scraperMgr, db, notifier, lastRunTime, cfg); err != nil {
-					notifier.NotifyError("Scraping", err)
-				} else {
-					lastRunTime = time.Now()
-				}
+	// Then run on interval
+	for {
+		select {
+		case <-ctx.Done():
+			notifier.NotifyInfo("Shutting down...")
+			return 0
+		case <-ticker.C:
+			notifier.NotifyInfo(fmt.Sprintf("Starting scheduled scrape at %s", time.Now().Format(time.RFC1123)))
+			if err := runScrape(ctx, scraperMgr, db, notifier, lastRunTime, cfg, false); err != nil {
+				notifier.NotifyError("Scraping", err)
+			} else {
+				lastRunTime = time.Now()
 			}
 		}
 	}
 }
 
+// searchCriteriaFrom builds the search criteria used to decide which boats are
+// worth emailing about.
+func searchCriteriaFrom(cfg *config.Config) *models.SearchCriteria {
+	return &models.SearchCriteria{
+		Models:      cfg.Search.Models,
+		BoatType:    cfg.Search.BoatType,
+		MinLengthFt: cfg.Search.MinLengthFt,
+		MaxPrice:    cfg.Search.MaxPrice,
+		KeelTypes:   cfg.Search.KeelTypes,
+		MaxDraft:    cfg.Search.MaxDraft,
+		MinYear:     cfg.Search.MinYear,
+		MaxYear:     cfg.Search.MaxYear,
+	}
+}
+
+// runDigest emails every listing still active in the database that matches the
+// search criteria, regardless of when it was first seen. With a non-zero window
+// it covers only boats first seen in that period, which is how a missed run is
+// caught up without rewriting first_seen.
+func runDigest(db *database.DB, notifier *notification.Notifier, cfg *config.Config, window time.Duration) int {
+	if window > 0 {
+		notifier.NotifyInfo(fmt.Sprintf("Building digest of boats first seen in the last %v...", window))
+	} else {
+		notifier.NotifyInfo("Building digest of all currently available boats...")
+	}
+
+	listings, err := db.GetAllActiveListings()
+	if err != nil {
+		notifier.NotifyError("Loading active listings", err)
+		return 1
+	}
+
+	criteria := searchCriteriaFrom(cfg)
+
+	var cutoff time.Time
+	if window > 0 {
+		cutoff = time.Now().Add(-window)
+	}
+
+	var matching []*models.Listing
+	seenURLs := make(map[string]bool) // Deduplicate across sources
+	for _, listing := range listings {
+		if seenURLs[listing.URL] {
+			continue
+		}
+		if !cutoff.IsZero() && listing.FirstSeen.Before(cutoff) {
+			continue
+		}
+		if !listing.Matches(criteria) {
+			continue
+		}
+		seenURLs[listing.URL] = true
+		matching = append(matching, listing)
+	}
+
+	notifier.NotifyInfo(fmt.Sprintf("%d of %d active listings match the search criteria", len(matching), len(listings)))
+	notifier.NotifyDigest(matching, window)
+
+	return 0
+}
+
+// minSeenFraction is the share of a source's active listings a run must still
+// see before any of that source's listings are retired. A blocked or rate
+// limited scrape returns a handful of boats from a site advertising hundreds,
+// and retiring the remainder would empty the digest until the site is crawled
+// in full again.
+const minSeenFraction = 0.5
+
+// shouldRetire decides whether a run saw enough of a source to trust what it
+// did not see.
+func shouldRetire(seen, active int) bool {
+	if seen == 0 {
+		// MarkInactive treats an empty set as "retire everything from this
+		// source", which is never what a run with no results means.
+		return false
+	}
+	if active <= 0 {
+		return true
+	}
+	return float64(seen) >= minSeenFraction*float64(active)
+}
+
+// retireMissingListings marks listings inactive once their source has stopped
+// advertising them. Sources that failed outright are absent from seenBySource
+// and so are left alone entirely.
+func retireMissingListings(db *database.DB, notifier *notification.Notifier, seenBySource map[string][]string) {
+	stats, err := db.GetStats()
+	if err != nil {
+		notifier.NotifyError("Getting stats before retiring listings", err)
+		return
+	}
+
+	sources := make([]string, 0, len(seenBySource))
+	for source := range seenBySource {
+		sources = append(sources, source)
+	}
+	sort.Strings(sources)
+
+	for _, source := range sources {
+		seenIDs := seenBySource[source]
+		active := stats[source]
+
+		if !shouldRetire(len(seenIDs), active) {
+			notifier.NotifyInfo(fmt.Sprintf(
+				"Not retiring %s listings: saw %d of %d active, which looks like a partial scrape",
+				source, len(seenIDs), active))
+			continue
+		}
+
+		retired, err := db.MarkInactive(source, seenIDs)
+		if err != nil {
+			notifier.NotifyError(fmt.Sprintf("Retiring listings for %s", source), err)
+			continue
+		}
+		if retired > 0 {
+			notifier.NotifyInfo(fmt.Sprintf("Retired %d %s listing(s) no longer advertised", retired, source))
+		}
+	}
+}
+
 // runScrape performs a single scraping run
-func runScrape(ctx context.Context, scraperMgr *scraper.Manager, db *database.DB, notifier *notification.Notifier, lastRunTime time.Time, cfg *config.Config) error {
+//
+// With seed set, the boats that would have been emailed are recorded as
+// notified instead, so that a source newly crawled in full does not send its
+// entire back catalogue in one email.
+func runScrape(ctx context.Context, scraperMgr *scraper.Manager, db *database.DB, notifier *notification.Notifier, lastRunTime time.Time, cfg *config.Config, seed bool) error {
 	startTime := time.Now()
 
 	notifier.Log("=====================================")
@@ -135,18 +281,12 @@ func runScrape(ctx context.Context, scraperMgr *scraper.Manager, db *database.DB
 	geocoder := geocoding.NewGeocoder("BoatFinder/1.0 (boats@fawke.co.uk)")
 
 	// Create search criteria for filtering email notifications
-	searchCriteria := &models.SearchCriteria{
-		Models:    cfg.Search.Models,
-		KeelTypes: cfg.Search.KeelTypes,
-		MaxDraft:  cfg.Search.MaxDraft,
-		MinYear:   cfg.Search.MinYear,
-		MaxYear:   cfg.Search.MaxYear,
-	}
+	searchCriteria := searchCriteriaFrom(cfg)
 
-	// Save ALL listings to database and track new ones that match criteria for email
+	// Save ALL listings to database and track the ones still to be emailed
 	var newListings []*models.Listing
-	seenURLs := make(map[string]bool) // Track URLs to avoid duplicates in email
-	startOfToday := time.Now().Truncate(24 * time.Hour)
+	seenURLs := make(map[string]bool)         // Track URLs to avoid duplicates in email
+	seenBySource := make(map[string][]string) // What each source still advertises
 
 	for _, listing := range listings {
 		// Geocode location if available and not already geocoded
@@ -166,16 +306,28 @@ func runScrape(ctx context.Context, scraperMgr *scraper.Manager, db *database.DB
 			notifier.NotifyError(fmt.Sprintf("Saving listing %s", listing.URL), err)
 			continue
 		}
+		seenBySource[listing.Source] = append(seenBySource[listing.Source], listing.ListingID)
 
-		// Only include in email if:
-		// 1. First seen today (truly new)
-		// 2. Not a duplicate URL (deduplicate across sources)
-		// 3. Matches search criteria
-		if listing.FirstSeen.After(startOfToday) && !seenURLs[listing.URL] && listing.Matches(searchCriteria) {
+		// Email a boat the first run it matches, not just the day it was first
+		// seen: a price that drops into budget, details that fill in later, or
+		// an earlier email that failed to send must all still reach the inbox.
+		if listing.NotifiedAt == nil && !seenURLs[listing.URL] && listing.Matches(searchCriteria) {
 			newListings = append(newListings, listing)
 			seenURLs[listing.URL] = true
 		}
 	}
+
+	// Retire anything the sources have stopped advertising, so that an active
+	// listing means a boat that is still for sale. A source whose crawl stopped
+	// short is left alone: the boats past where it stopped were not looked at,
+	// let alone found missing.
+	for source := range scraperMgr.IncompleteSources() {
+		if _, ok := seenBySource[source]; ok {
+			notifier.NotifyInfo(fmt.Sprintf("Not retiring %s listings: its crawl did not reach the end", source))
+			delete(seenBySource, source)
+		}
+	}
+	retireMissingListings(db, notifier, seenBySource)
 
 	// Get statistics
 	stats, err := db.GetStats()
@@ -183,19 +335,35 @@ func runScrape(ctx context.Context, scraperMgr *scraper.Manager, db *database.DB
 		notifier.NotifyError("Getting stats", err)
 	}
 
-	// Notify about new listings
-	if len(newListings) > 0 {
-		notifier.NotifyNewListings(newListings)
+	// Notify about new listings, and only record them as notified once the
+	// email has actually gone out.
+	if seed && len(newListings) > 0 {
+		notifier.NotifyInfo(fmt.Sprintf("Seeding: marking %d matching listings as notified without emailing them", len(newListings)))
+		ids := make([]int64, 0, len(newListings))
+		for _, listing := range newListings {
+			ids = append(ids, listing.ID)
+		}
+		if err := db.MarkNotified(ids); err != nil {
+			notifier.NotifyError("Recording seeded listings", err)
+		}
+	} else if len(newListings) > 0 && notifier.NotifyNewListings(newListings) {
+		ids := make([]int64, 0, len(newListings))
+		for _, listing := range newListings {
+			ids = append(ids, listing.ID)
+		}
+		if err := db.MarkNotified(ids); err != nil {
+			notifier.NotifyError("Recording notified listings", err)
+		}
 	}
 
 	// Display statistics
 	duration := time.Since(startTime)
 	statsMap := map[string]interface{}{
-		"Total Listings Found":    len(listings),
-		"New Listings":            len(newListings),
-		"Total Active in DB":      stats["total_active"],
-		"Duration":                duration.Round(time.Second),
-		"Completed At":            time.Now().Format(time.RFC1123),
+		"Total Listings Found": len(listings),
+		"New Listings":         len(newListings),
+		"Total Active in DB":   stats["total_active"],
+		"Duration":             duration.Round(time.Second),
+		"Completed At":         time.Now().Format(time.RFC1123),
 	}
 
 	// Add per-source stats

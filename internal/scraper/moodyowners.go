@@ -202,9 +202,9 @@ func (mo *MoodyOwnersScraper) parseListingCard(s *goquery.Selection) *models.Lis
 
 	// Extract country
 	if strings.Contains(strings.ToLower(listing.Location), "scotland") ||
-	   strings.Contains(strings.ToLower(listing.Location), "england") ||
-	   strings.Contains(strings.ToLower(listing.Location), "wales") ||
-	   strings.Contains(strings.ToLower(listing.Location), "uk") {
+		strings.Contains(strings.ToLower(listing.Location), "england") ||
+		strings.Contains(strings.ToLower(listing.Location), "wales") ||
+		strings.Contains(strings.ToLower(listing.Location), "uk") {
 		listing.Country = "United Kingdom"
 	}
 

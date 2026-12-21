@@ -54,8 +54,15 @@ StandardOutput=append:$INSTALL_DIR/logs/scraper.log
 StandardError=append:$INSTALL_DIR/logs/scraper.log
 
 # Resource limits
-MemoryLimit=512M
-CPUQuota=50%
+# The scraper runs a headless Chromium per browser-based site (YachtWorld,
+# ApolloDuck, Boats.com), and with concurrent_sites=8 all three run at once.
+# That never fit the old 512M cap: the kernel killed the run part way through,
+# leaving orphaned Playwright drivers writing into a dead pipe (EPIPE).
+# MemoryMax is the current name; MemoryLimit is the deprecated cgroup v1 alias.
+MemoryMax=4G
+# 400% = four cores. The old 50% was half of ONE core shared across every
+# scraper and browser, which throttled runs badly.
+CPUQuota=400%
 
 [Install]
 WantedBy=multi-user.target

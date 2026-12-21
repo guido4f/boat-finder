@@ -15,9 +15,9 @@ import (
 
 // Notifier handles notifications for new listings
 type Notifier struct {
-	config       *config.NotificationConfig
-	logger       *log.Logger
-	emailSender  *notifier.EmailNotifier
+	config      *config.NotificationConfig
+	logger      *log.Logger
+	emailSender *notifier.EmailNotifier
 }
 
 // New creates a new notifier
@@ -48,33 +48,81 @@ func New(cfg *config.NotificationConfig) (*Notifier, error) {
 		emailSender = notifier.NewEmailNotifier(cfg)
 	}
 
-	return &Notifier{
+	n := &Notifier{
 		config:      cfg,
 		logger:      logger,
 		emailSender: emailSender,
-	}, nil
+	}
+
+	// Say so up front. A run that finds new boats and silently mails nobody is
+	// indistinguishable from a broken mailer unless this is on the record.
+	if emailSender == nil {
+		n.Log("⚠️  Email notifications are DISABLED (notification.email_enabled is false); nothing will be emailed")
+	} else {
+		n.Log(fmt.Sprintf("ℹ️  Email notifications enabled, sending to %s via %s:%d",
+			cfg.EmailRecipient, cfg.SMTPHost, cfg.SMTPPort))
+	}
+
+	return n, nil
 }
 
-// NotifyNewListings sends notifications for new listings
-func (n *Notifier) NotifyNewListings(listings []*models.Listing) {
+// NotifyNewListings emails the given listings and reports whether they were
+// delivered. Only a delivered email counts: the caller records these boats as
+// notified on true, so a failed send leaves them to be retried next run.
+func (n *Notifier) NotifyNewListings(listings []*models.Listing) bool {
 	if len(listings) == 0 {
 		n.Log("No new listings found")
+		return true
+	}
+
+	n.Log("========================================")
+	n.Log(fmt.Sprintf("🚢 FOUND %d NEW BOAT LISTING(S)!", len(listings)))
+	n.Log("========================================")
+
+	delivered := false
+	if n.emailSender == nil {
+		n.Log(fmt.Sprintf("⚠️  %d new listing(s) found but email is disabled, so none were sent", len(listings)))
+	} else if err := n.emailSender.SendNewListings(listings); err != nil {
+		n.Log(fmt.Sprintf("❌ Failed to send email notification (will retry next run): %v", err))
+	} else {
+		n.Log(fmt.Sprintf("✅ Email notification sent to %s", n.config.EmailRecipient))
+		delivered = true
+	}
+
+	n.logListings(listings)
+	return delivered
+}
+
+// NotifyDigest sends a digest of every listing currently available, rather than
+// only the ones seen for the first time. A non-zero window means the digest was
+// narrowed to listings first seen within that period.
+func (n *Notifier) NotifyDigest(listings []*models.Listing, window time.Duration) {
+	if len(listings) == 0 {
+		n.Log("No available listings match the search criteria")
 		return
 	}
 
-	n.Log(fmt.Sprintf("========================================"))
-	n.Log(fmt.Sprintf("🚢 FOUND %d NEW BOAT LISTING(S)!", len(listings)))
-	n.Log(fmt.Sprintf("========================================"))
+	n.Log("========================================")
+	if window > 0 {
+		n.Log(fmt.Sprintf("⛵ %d BOAT(S) FIRST SEEN IN THE LAST %s", len(listings), notifier.FormatWindow(window)))
+	} else {
+		n.Log(fmt.Sprintf("⛵ %d BOAT(S) CURRENTLY AVAILABLE", len(listings)))
+	}
+	n.Log("========================================")
 
-	// Send email notification if enabled
-	if n.emailSender != nil {
-		if err := n.emailSender.SendNewListings(listings); err != nil {
-			n.Log(fmt.Sprintf("❌ Failed to send email notification: %v", err))
-		} else {
-			n.Log(fmt.Sprintf("✅ Email notification sent to %s", n.config.EmailRecipient))
-		}
+	if n.emailSender == nil {
+		n.Log(fmt.Sprintf("⚠️  %d listing(s) in the digest but email is disabled, so none were sent", len(listings)))
+	} else if err := n.emailSender.SendDigest(listings, window); err != nil {
+		n.Log(fmt.Sprintf("❌ Failed to send digest email: %v", err))
+	} else {
+		n.Log(fmt.Sprintf("✅ Digest email sent to %s", n.config.EmailRecipient))
 	}
 
+	n.logListings(listings)
+}
+
+// logListings writes the detail block for each listing to the log
+func (n *Notifier) logListings(listings []*models.Listing) {
 	for i, listing := range listings {
 		n.Log("")
 		n.Log(fmt.Sprintf("📍 Listing #%d", i+1))
@@ -126,7 +174,7 @@ func (n *Notifier) NotifyNewListings(listings []*models.Listing) {
 	}
 
 	n.Log("")
-	n.Log(fmt.Sprintf("========================================"))
+	n.Log("========================================")
 }
 
 // NotifyStats sends notification about scraping statistics

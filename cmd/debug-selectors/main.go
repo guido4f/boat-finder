@@ -12,8 +12,8 @@ import (
 func main() {
 	// URLs to debug
 	urls := map[string]string{
-		"boats.com":   "https://www.boats.com/boats-for-sale/?condition=used&boat-type=sail&country=united-kingdom",
-		"yachtworld":  "https://www.yachtworld.com/boats-for-sale/condition-used/make-moody/model-376/",
+		"boats.com":  "https://www.boats.com/boats-for-sale/?condition=used&boat-type=sail&country=united-kingdom",
+		"yachtworld": "https://www.yachtworld.com/boats-for-sale/condition-used/make-moody/model-376/",
 	}
 
 	// Initialize Playwright

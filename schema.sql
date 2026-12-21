@@ -48,6 +48,7 @@ CREATE TABLE listings (
     first_seen TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     last_seen TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     is_active BOOLEAN DEFAULT true,
+    notified_at TIMESTAMP,  -- when the listing was emailed; NULL means not yet
 
     -- Indexes for common queries
     CONSTRAINT unique_source_listing_id UNIQUE (source, listing_id)
