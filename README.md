@@ -112,6 +112,11 @@ notified instead of emailing them.
 ./build/boat-finder -config config.json -interval 1h
 ```
 
+### Search Website
+
+`make install-web` serves a search page for the listings on port 8090. See
+[DEPLOYMENT.md](DEPLOYMENT.md#search-website).
+
 ### Query Database
 
 ```bash
@@ -132,7 +137,8 @@ Add to crontab for daily execution at 11am:
 boat-finder/
 ├── cmd/
 │   ├── scraper/       # Main scraper application
-│   └── query/         # Database query tool
+│   ├── query/         # Database query tool
+│   └── web/           # Search website
 ├── internal/
 │   ├── config/        # Configuration loading
 │   ├── database/      # PostgreSQL interface

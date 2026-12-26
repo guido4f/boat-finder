@@ -48,6 +48,22 @@ run a seed (see README.md) so its back catalogue is not emailed.
 
 To follow a run live: `tail -f /opt/boat-finder/logs/scraper.log`
 
+## Search website
+
+`make install-web` runs `boat-web` as a systemd user service on port 8090, starting
+at boot: http://192.168.1.20:8090/. `make deploy` and `make rollback` restart it.
+
+- `make web-logs` - status and recent log
+- `make install-web WEB_ADDR=0.0.0.0:9000` - use another port
+- `systemctl --user disable --now boat-finder-web` - turn it off
+
+It has no login, so anyone on the local network can use it. Do not forward the port
+from the router. It connects to the database read-only, and re-reads the listings at
+most once a minute.
+
+Prices in euros and dollars are filtered and sorted using approximate rates set in
+`cmd/web/search.go`.
+
 ## Schedule
 
 The user crontab (`crontab -e`) runs a scrape daily at 11:00:
@@ -75,6 +91,7 @@ This runs the following in order, and each can be run separately:
    exists it offers to drop it; answer N to keep your data
 4. `make install-playwright` - install the browser driver and Chromium
 5. `make deploy`
+6. `make install-web` - start the search website
 
 Then create `/opt/boat-finder/config.json` from `config.example.json`, try
 `make run`, and add the cron line above.

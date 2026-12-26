@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{with .Boat}}{{.Name}} - {{end}}Boat Finder</title>
+<style>
+:root { color-scheme: light dark;
+  --bg: light-dark(#f3f6f7, #10191e); --card: light-dark(#fff, #19262d);
+  --ink: light-dark(#17262e, #e4ecef); --soft: light-dark(#566870, #9db0b8);
+  --line: light-dark(#d5dee2, #2d3e47); --accent: light-dark(#0b5c7a, #6cc3e2); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, sans-serif; }
+a { color: var(--accent); }
+header { padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--card); }
+header a { font-size: 1.2rem; font-weight: 700; text-decoration: none; }
+main { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 24px; max-width: 1200px; margin: auto; padding: 20px; align-items: start; }
+main.single { display: block; max-width: 800px; }
+summary { font-weight: 600; cursor: pointer; margin-bottom: 12px; }
+label, fieldset { display: block; margin: 0 0 12px; font-size: .88rem; color: var(--soft); }
+fieldset { border: 0; padding: 0; }
+legend { padding: 0; }
+.pair { display: flex; gap: 8px; }
+input, select, button { width: 100%; min-width: 0; padding: 8px; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
+label.check { display: flex; gap: 8px; align-items: start; }
+.check input { width: auto; margin-top: 3px; }
+button { background: var(--accent); color: var(--card); border: 0; font-weight: 600; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1 { font-size: 1.35rem; margin: 0 0 4px; text-wrap: balance; }
+.note { color: var(--soft); margin: 0 0 14px; }
+ul { list-style: none; margin: 0; padding: 0; }
+.boat { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 20px; padding: 14px 16px; margin-bottom: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.boat h2 { font-size: 1.05rem; margin: 0; overflow-wrap: anywhere; }
+.price { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.price small, .meta { color: var(--soft); font-weight: 400; font-size: .88rem; }
+.price small { display: block; }
+.unpriced { font-weight: 400; color: var(--soft); font-size: .88rem; }
+.pager { display: flex; justify-content: space-between; padding: 10px 0; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 20px; margin: 20px 0; }
+dt { color: var(--soft); } dd { margin: 0; overflow-wrap: anywhere; }
+.description { white-space: pre-line; overflow-wrap: anywhere; }
+@media (max-width: 760px) { main { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px; } }
+@media (max-width: 480px) { .boat { grid-template-columns: minmax(0, 1fr); } .price { text-align: left; } }
+</style>
+</head>
+<body>
+<header><a href="/">Boat Finder</a></header>
+{{if .Boat}}{{with .Boat}}
+<main class="single">
+  <h1>{{.Name}}</h1>
+  <p class="price" style="text-align:left">{{price .}} <small>{{approx .}}</small></p>
+  <p><a href="{{.URL}}" target="_blank" rel="noopener noreferrer">View the advert on {{.Source}}</a></p>
+  <dl>
+    {{if .Year}}<dt>Year</dt><dd>{{.Year}}</dd>{{end}}
+    {{if .Feet}}<dt>Length</dt><dd>{{feet .Feet}}</dd>{{end}}
+    {{with .DraftM}}<dt>Draft</dt><dd>{{.}} m</dd>{{end}}
+    {{with .KeelType}}<dt>Keel</dt><dd>{{.}}</dd>{{end}}
+    {{with place .}}<dt>Location</dt><dd>{{.}}</dd>{{end}}
+    {{with .DistanceKm}}<dt>From Swanage</dt><dd>{{km .}}, straight line</dd>{{end}}
+    {{with .Broker}}<dt>Broker</dt><dd>{{.}}</dd>{{end}}
+    <dt>First seen</dt><dd>{{date .FirstSeen}}</dd>
+    <dt>Last seen</dt><dd>{{date .LastSeen}}</dd>
+  </dl>
+  {{with .Description}}<div class="description">{{.}}</div>{{end}}
+</main>
+{{end}}{{else}}
+<main>
+  <details id="filters" open>
+    <summary>Filters</summary>
+    <form action="/" method="get">
+      <label>Make or model <input type="search" name="name" value="{{.F.Name}}" placeholder="Moody 38"></label>
+      <label>Words in the advert <input type="search" name="text" value="{{.F.Text}}" placeholder="bilge keel"></label>
+      <label>Type <select name="type">
+        <option value="">Sail and motor</option>
+        <option value="sail"{{if eq .F.Type "sail"}} selected{{end}}>Sail</option>
+        <option value="motor"{{if eq .F.Type "motor"}} selected{{end}}>Motor</option>
+      </select></label>
+      <fieldset><legend>Price (£)</legend><div class="pair">
+        <input name="minprice" inputmode="numeric" aria-label="Minimum price" placeholder="Min" value="{{num .F.MinPrice}}">
+        <input name="maxprice" inputmode="numeric" aria-label="Maximum price" placeholder="Max" value="{{num .F.MaxPrice}}"></div></fieldset>
+      <fieldset><legend>Length (ft)</legend><div class="pair">
+        <input name="minlength" inputmode="decimal" aria-label="Minimum length" placeholder="Min" value="{{num .F.MinLength}}">
+        <input name="maxlength" inputmode="decimal" aria-label="Maximum length" placeholder="Max" value="{{num .F.MaxLength}}"></div></fieldset>
+      <fieldset><legend>Year</legend><div class="pair">
+        <input name="minyear" inputmode="numeric" aria-label="Earliest year" placeholder="From" value="{{num .F.MinYear}}">
+        <input name="maxyear" inputmode="numeric" aria-label="Latest year" placeholder="To" value="{{num .F.MaxYear}}"></div></fieldset>
+      <label>Location <input type="search" name="place" value="{{.F.Place}}" placeholder="Plymouth, Greece"></label>
+      <label>Within (km of Swanage) <input name="maxdistance" inputmode="numeric" value="{{num .F.MaxDistance}}"></label>
+      <label>Maximum draft (m) <input name="maxdraft" inputmode="decimal" value="{{num .F.MaxDraft}}"></label>
+      <label>First seen in the last (days) <input name="days" inputmode="numeric" value="{{num .F.Days}}"></label>
+      <label>Site <select name="source"><option value="">All sites</option>
+        {{range .Sources}}<option{{if eq . $.F.Source}} selected{{end}}>{{.}}</option>{{end}}
+      </select></label>
+      <label>Sort by <select name="sort">
+        <option value="">Newest first</option>
+        <option value="price"{{if eq .F.Sort "price"}} selected{{end}}>Lowest price</option>
+        <option value="price-desc"{{if eq .F.Sort "price-desc"}} selected{{end}}>Highest price</option>
+        <option value="distance"{{if eq .F.Sort "distance"}} selected{{end}}>Nearest</option>
+        <option value="length-desc"{{if eq .F.Sort "length-desc"}} selected{{end}}>Longest</option>
+        <option value="year-desc"{{if eq .F.Sort "year-desc"}} selected{{end}}>Most recently built</option>
+      </select></label>
+      <label class="check"><input type="checkbox" name="unknown" value="1"{{if .F.Unknown}} checked{{end}}> Include boats that don't state these details</label>
+      <button>Search</button>
+    </form>
+    <p><a href="{{.Preset}}">Use my email alert criteria</a><br><a href="/">Clear filters</a></p>
+  </details>
+  <section>
+    <h1>{{.Found}} {{if eq .Found 1}}boat{{else}}boats{{end}}</h1>
+    <p class="note">{{if .Omitted}}{{.Omitted}} more might fit, but their adverts leave out a detail you filtered on. <a href="{{.ShowAll}}">Include them</a>{{else}}Out of {{.Total}} currently listed.{{end}}</p>
+    <ul>
+    {{range .Boats}}
+      <li class="boat">
+        <h2><a href="/boat/{{.ID}}">{{.Name}}</a></h2>
+        <div class="price">{{if .GBP}}{{price .}}{{else}}<span class="unpriced">{{price .}}</span>{{end}}{{with approx .}}<small>{{.}}</small>{{end}}</div>
+        <div class="meta">{{if .Year}}{{.Year}} · {{end}}{{if .Feet}}{{feet .Feet}} · {{end}}{{with place .}}{{.}} · {{end}}{{with .DistanceKm}}{{km .}} · {{end}}seen {{date .FirstSeen}}</div>
+        <div class="price meta"><a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Source}}</a></div>
+      </li>
+    {{else}}<li class="note">No boats match. Try removing a filter.</li>{{end}}
+    </ul>
+    {{if gt .Pages 1}}<nav class="pager" aria-label="Pages">
+      <span>{{with .Prev}}<a href="{{.}}">Previous</a>{{end}}</span><span>Page {{.Page}} of {{.Pages}}</span><span>{{with .Next}}<a href="{{.}}">Next</a>{{end}}</span>
+    </nav>{{end}}
+  </section>
+</main>
+<script>
+if (matchMedia("(max-width: 760px)").matches) document.getElementById("filters").open = false;
+// Leave empty fields out of the address, so searches are tidy to bookmark.
+document.querySelector("form").addEventListener("submit", e => {
+  for (const el of e.target.elements) if (el.name && !el.value) el.disabled = true;
+});
+addEventListener("pageshow", () => { for (const el of document.querySelector("form").elements) el.disabled = false; });
+</script>
+{{end}}
+</body>
+</html>

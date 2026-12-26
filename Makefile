@@ -17,7 +17,7 @@ export APP_DIR MIGRATE
 # Every target is a command, not a file (the repo contains a file named "status").
 .PHONY: help build test clean bundle deploy check rollback full-deploy create-dir \
 	install-deps install-playwright setup-db migrate run digest probe query \
-	logs status stop db-shell db-count
+	logs status stop db-shell db-count install-web web-logs
 
 # full-deploy relies on its steps running in order.
 .NOTPARALLEL:
@@ -31,6 +31,7 @@ build: clean ## Build the binaries into ./build
 	@mkdir -p $(BUILD_DIR)
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $(BUILD_DIR)/boat-finder ./cmd/scraper
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $(BUILD_DIR)/boat-query ./cmd/query
+	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $(BUILD_DIR)/boat-web ./cmd/web
 
 test: ## Run the tests
 	$(GO) test ./...
@@ -40,7 +41,7 @@ clean: ## Remove build artifacts
 
 bundle: build ## Assemble what will be installed in ./build/bundle, without installing it
 	@mkdir -p $(BUNDLE_DIR)/bin $(BUNDLE_DIR)/db/migrations $(BUNDLE_DIR)/scripts
-	@cp $(BUILD_DIR)/boat-finder $(BUILD_DIR)/boat-query $(BUNDLE_DIR)/bin/
+	@cp $(BUILD_DIR)/boat-finder $(BUILD_DIR)/boat-query $(BUILD_DIR)/boat-web $(BUNDLE_DIR)/bin/
 	@cp db/changelog.xml $(BUNDLE_DIR)/db/
 	@cp db/migrations/*.xml $(BUNDLE_DIR)/db/migrations/
 	@cp scripts/*.sh $(BUNDLE_DIR)/scripts/
@@ -56,7 +57,7 @@ check: ## Show what is installed and whether it is ready to run
 rollback: ## Swap back to the previously deployed binaries
 	@bash scripts/install-bundle.sh --rollback
 
-full-deploy: create-dir install-deps setup-db install-playwright deploy ## Set up a new machine from scratch
+full-deploy: create-dir install-deps setup-db install-playwright deploy install-web ## Set up a new machine from scratch
 	@echo "Setup complete. Create $(APP_DIR)/config.json if needed, then: make run"
 
 create-dir: ## Create APP_DIR, owned by you (sudo)
@@ -98,6 +99,12 @@ status: ## Show whether a scrape is running
 
 stop: ## Stop a running scrape
 	@bash scripts/stop.sh
+
+install-web: ## Run the search website as a service (WEB_ADDR=0.0.0.0:8090)
+	@bash scripts/install-web.sh
+
+web-logs: ## Show the website's status and recent log
+	@systemctl --user status boat-finder-web --no-pager
 
 db-shell: ## Open a PostgreSQL shell
 	@$(PSQL)

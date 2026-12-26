@@ -14,4 +14,5 @@ echo "Liquibase:  $(test -x ~/liquibase/liquibase && echo present || echo missin
 echo "Browsers:   $(ls ~/.cache/ms-playwright 2>/dev/null | tr '\n' ' ')"
 echo "PostgreSQL: $(pg_isready -h localhost 2>&1)"
 echo "Running:    $(pgrep -x boat-finder >/dev/null && echo yes || echo no)"
+echo "Website:    $(systemctl --user is-active boat-finder-web 2>/dev/null)"
 echo "Cron:       $(crontab -l 2>/dev/null | grep -v '^#' | grep boat-finder || echo none)"

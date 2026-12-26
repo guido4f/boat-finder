@@ -10,7 +10,7 @@ set -euo pipefail
 
 app=${APP_DIR:-/opt/boat-finder}
 liquibase=${LIQUIBASE:-$HOME/liquibase/liquibase}
-binaries=(boat-finder boat-query)
+binaries=(boat-finder boat-query boat-web)
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
 
@@ -23,6 +23,15 @@ if pgrep -x boat-finder >/dev/null; then
   fail 'boat-finder is running; try again when the scrape has finished. Nothing was changed.'
 fi
 
+# The website keeps running its old binary until restarted. Only the live
+# install has the service, so match on its path.
+restart_web() {
+  if systemctl --user cat boat-finder-web 2>/dev/null | grep -qF "ExecStart=$app/bin/boat-web "; then
+    systemctl --user restart boat-finder-web && echo 'Restarted the website.' ||
+      echo 'WARNING: could not restart the website; see make web-logs.'
+  fi
+}
+
 # Install by rename, so no half-copied binary is ever at the live path.
 swap_in() { # source name
   install -m 755 "$1" "$app/bin/$2.new"
@@ -30,16 +39,17 @@ swap_in() { # source name
 }
 
 if [[ ${1:-} == --rollback ]]; then
+  [[ -f $app/bin/previous/boat-finder ]] || fail 'No previous version to roll back to.'
   for name in "${binaries[@]}"; do
-    [[ -f $app/bin/previous/$name ]] || fail "No previous $name to roll back to."
-  done
-  for name in "${binaries[@]}"; do
+    # A binary added by the latest deploy has no earlier version; leave it.
+    [[ -f $app/bin/previous/$name ]] || continue
     cp -p "$app/bin/$name" "$app/bin/previous/$name.swap"
     swap_in "$app/bin/previous/$name" "$name"
     mv -f "$app/bin/previous/$name.swap" "$app/bin/previous/$name"
   done
   echo "Rolled back. Now live: $("$app/bin/boat-finder" -version)"
   echo 'Database migrations are not reversed by a rollback.'
+  restart_web
   exit 0
 fi
 
@@ -78,4 +88,5 @@ for script in "$bundle"/scripts/*.sh; do
 done
 
 echo "Installed $("$app/bin/boat-finder" -version) in $app"
+restart_web
 [[ -f $app/config.json ]] || echo "WARNING: no $app/config.json yet; create it before running (see config.example.json)."
