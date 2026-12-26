@@ -19,7 +19,8 @@ import (
 	"boat-finder/internal/scraper"
 )
 
-const version = "1.0.0"
+// version is stamped with the git commit by the Makefile.
+var version = "dev"
 
 func main() {
 	os.Exit(run())

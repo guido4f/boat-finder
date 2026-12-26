@@ -1,4 +1,4 @@
-.PHONY: build clean deploy deploy-config digest-remote probe-remote install-remote setup-db run test help
+.PHONY: build build-local package check-remote rollback-remote full-deploy clean deploy deploy-config digest-remote probe-remote install-remote setup-db run test help
 
 # Variables
 REMOTE_USER := james
@@ -8,11 +8,15 @@ BINARY_NAME := boat-finder
 QUERY_BINARY := boat-query
 PROBE_BINARY := probe-site
 BUILD_DIR := ./build
+BUNDLE := dist/boat-finder-linux.tar.gz
+MIGRATE ?= 1
 
 # Build configuration
 GO := go
 GOFLAGS := -v
-LDFLAGS := -s -w
+VERSION := 1.0.0+$(shell git describe --always --dirty 2>/dev/null || echo unknown)
+LDFLAGS := -s -w -X main.version=$(VERSION)
+REMOTE_ENV = REMOTE_USER="$(REMOTE_USER)" REMOTE_HOST="$(REMOTE_HOST)" REMOTE_PATH="$(REMOTE_PATH)" BUNDLE="$(BUNDLE)" MIGRATE="$(MIGRATE)"
 
 help: ## Show this help message
 	@echo "Boat Finder - Makefile Commands"
@@ -22,8 +26,8 @@ help: ## Show this help message
 build: clean ## Build binaries for Linux (for remote deployment)
 	@echo "Building binaries for Linux..."
 	@mkdir -p $(BUILD_DIR)
-	GOOS=linux GOARCH=amd64 $(GO) build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(BUILD_DIR)/$(BINARY_NAME) ./cmd/scraper
-	GOOS=linux GOARCH=amd64 $(GO) build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(BUILD_DIR)/$(QUERY_BINARY) ./cmd/query
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build $(GOFLAGS) -trimpath -ldflags "$(LDFLAGS)" -o $(BUILD_DIR)/$(BINARY_NAME) ./cmd/scraper
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build $(GOFLAGS) -trimpath -ldflags "$(LDFLAGS)" -o $(BUILD_DIR)/$(QUERY_BINARY) ./cmd/query
 	@echo "Build complete: $(BUILD_DIR)/$(BINARY_NAME), $(BUILD_DIR)/$(QUERY_BINARY)"
 
 build-local: clean ## Build binaries for local machine
@@ -38,18 +42,26 @@ clean: ## Clean build artifacts
 	@rm -rf $(BUILD_DIR)
 	@rm -f $(BINARY_NAME) $(QUERY_BINARY)
 
-deploy: build ## Build and deploy to remote server (leaves the remote config.json alone)
-	@echo "Deploying to $(REMOTE_USER)@$(REMOTE_HOST):$(REMOTE_PATH)..."
-	ssh $(REMOTE_USER)@$(REMOTE_HOST) "mkdir -p $(REMOTE_PATH)/{bin,logs,data,db/migrations}"
-	scp $(BUILD_DIR)/$(BINARY_NAME) $(REMOTE_USER)@$(REMOTE_HOST):$(REMOTE_PATH)/bin/
-	scp $(BUILD_DIR)/$(QUERY_BINARY) $(REMOTE_USER)@$(REMOTE_HOST):$(REMOTE_PATH)/bin/
-	scp liquibase.properties $(REMOTE_USER)@$(REMOTE_HOST):$(REMOTE_PATH)/
-	scp db/changelog.xml $(REMOTE_USER)@$(REMOTE_HOST):$(REMOTE_PATH)/db/
-	scp db/migrations/*.xml $(REMOTE_USER)@$(REMOTE_HOST):$(REMOTE_PATH)/db/migrations/
-	scp scripts/*.sh $(REMOTE_USER)@$(REMOTE_HOST):$(REMOTE_PATH)/
-	ssh $(REMOTE_USER)@$(REMOTE_HOST) "chmod +x $(REMOTE_PATH)/*.sh $(REMOTE_PATH)/bin/*"
-	@echo "Deployment complete!"
-	@echo "config.json was left untouched - run 'make deploy-config' if you changed it locally."
+package: build ## Build the deployment bundle (dist/boat-finder-linux.tar.gz) without connecting
+	@rm -rf $(BUILD_DIR)/bundle
+	@mkdir -p dist $(BUILD_DIR)/bundle/bin $(BUILD_DIR)/bundle/db/migrations $(BUILD_DIR)/bundle/scripts
+	@cp $(BUILD_DIR)/$(BINARY_NAME) $(BUILD_DIR)/$(QUERY_BINARY) $(BUILD_DIR)/bundle/bin/
+	@cp db/changelog.xml $(BUILD_DIR)/bundle/db/
+	@cp db/migrations/*.xml $(BUILD_DIR)/bundle/db/migrations/
+	@cp $(filter-out scripts/remote.sh,$(wildcard scripts/*.sh)) $(BUILD_DIR)/bundle/scripts/
+	@cp liquibase.properties config.example.json $(BUILD_DIR)/bundle/
+	@cd $(BUILD_DIR)/bundle && find . -type f ! -name SHA256SUMS -exec sha256sum {} + > SHA256SUMS
+	@tar -czf $(BUNDLE) --owner=0 --group=0 -C $(BUILD_DIR)/bundle .
+	@echo "Packaged $(VERSION): $(BUNDLE)"
+
+deploy: package ## Package, push to the server, migrate and install (leaves config.json alone)
+	@$(REMOTE_ENV) bash scripts/remote.sh deploy
+
+check-remote: ## Show what is installed on the server and whether it is ready
+	@$(REMOTE_ENV) bash scripts/remote.sh check
+
+rollback-remote: ## Swap the server back to the previously deployed binaries
+	@$(REMOTE_ENV) bash scripts/remote.sh rollback
 
 deploy-config: ## Overwrite the remote config.json with your local copy (holds SMTP secrets)
 	@test -f config.json || { \
@@ -119,6 +131,8 @@ db-shell: ## Connect to PostgreSQL on remote server
 db-count: ## Show count of listings on remote server
 	ssh $(REMOTE_USER)@$(REMOTE_HOST) "PGPASSWORD=boat_finder_pass psql -U boat_finder -h localhost -d boat_finder -c 'SELECT COUNT(*) as total, COUNT(*) FILTER (WHERE is_active = true) as active FROM listings;'"
 
+# First install: Liquibase and the database do not exist until later steps.
+full-deploy: MIGRATE = 0
 full-deploy: deploy install-remote setup-db migrate-remote ## Complete deployment
 	@echo ""
 	@echo "=========================================="

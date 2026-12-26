@@ -41,11 +41,22 @@ The full deployment will:
 make deploy
 ```
 
-This builds the binaries for Linux and copies all necessary files to the remote server:
-- Binaries (`boat-finder`, `boat-query`)
-- Configuration files (`config.json`, `liquibase.properties`)
-- Database migrations (`db/` directory)
-- Scripts (run.sh, setup scripts, etc.)
+This builds static Linux binaries, packs them with the migrations and scripts into
+`dist/boat-finder-linux.tar.gz`, copies that to the server and runs
+`scripts/install-bundle.sh` there. The installer needs no sudo. It:
+
+1. stops without changing anything if a scrape is running or the bundle is damaged
+2. applies database migrations; if they fail, the old binaries stay live
+3. keeps the outgoing binaries in `bin/previous/`, then swaps in the new ones
+
+It never touches `config.json`, logs, data or the cron job.
+
+Related commands:
+
+- `make package` - build the bundle without connecting to the server
+- `make check-remote` - show the installed version and server readiness
+- `make rollback-remote` - return to the previous binaries (migrations are not reversed)
+- `make deploy MIGRATE=0` - deploy without running migrations
 
 ### 2. Install PostgreSQL (First Time Only)
 
@@ -228,7 +239,10 @@ Add this line to run daily at 6 AM:
 - `make help` - Show all available commands
 - `make build` - Build Linux binaries locally
 - `make build-local` - Build binaries for local machine
-- `make deploy` - Build and deploy to remote server
+- `make package` - Build the deployment bundle
+- `make deploy` - Package and deploy to remote server
+- `make check-remote` - Show installed version and readiness
+- `make rollback-remote` - Return to the previous binaries
 - `make full-deploy` - Complete deployment (build, deploy, install, setup, migrate)
 
 ### Remote Management
@@ -254,27 +268,13 @@ Add this line to run daily at 6 AM:
 
 ## Updating the Application
 
-When you make code changes:
-
 ```bash
-# 1. Build and deploy new binaries
-make deploy
-
-# 2. Stop the running scraper
-make stop
-
-# 3. If database schema changed, run migrations
-make migrate-remote
-
-# 4. Start the scraper again
-make run-remote
+make deploy        # package, push, migrate, install
+make check-remote  # confirm the installed version
 ```
 
-Or use the one-liner:
-
-```bash
-make deploy && make stop && make migrate-remote && make run-remote
-```
+The daily cron job picks up the new binary on its next run. Use `make run-remote`
+to run it straight away.
 
 ## Troubleshooting
 
@@ -336,9 +336,8 @@ ssh james@192.168.1.20 "PGPASSWORD=boat_finder_pass psql -U boat_finder -h local
 
 To update configuration:
 
-1. Edit `config.json` locally
-2. Run `make deploy` to copy the new config
-3. Restart the scraper: `make stop && make run-remote`
+The server's `config.json` is the source of truth and `make deploy` leaves it alone.
+Edit it there, or run `make deploy-config` to overwrite it with your local copy.
 
 ## Security Notes
 
