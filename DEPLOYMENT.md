@@ -58,6 +58,9 @@ Related commands:
 - `make rollback-remote` - return to the previous binaries (migrations are not reversed)
 - `make deploy MIGRATE=0` - deploy without running migrations
 
+These commands also work from a checkout on the server itself: the Makefile sees
+that it is on the target and runs them directly instead of over SSH.
+
 ### 2. Install PostgreSQL (First Time Only)
 
 ```bash

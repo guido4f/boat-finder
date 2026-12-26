@@ -11,12 +11,26 @@ BUILD_DIR := ./build
 BUNDLE := dist/boat-finder-linux.tar.gz
 MIGRATE ?= 1
 
+# On the target machine itself, run commands directly instead of over SSH.
+ON_TARGET := $(shell hostname -I 2>/dev/null | tr ' ' '\n' | grep -qxF '$(REMOTE_HOST)' && echo 1)
+ifeq ($(ON_TARGET),1)
+REMOTE_SH := bash -c
+REMOTE_TTY := bash -c
+REMOTE_CP := cp
+REMOTE_DEST :=
+else
+REMOTE_SH := ssh $(REMOTE_USER)@$(REMOTE_HOST)
+REMOTE_TTY := ssh -t $(REMOTE_USER)@$(REMOTE_HOST)
+REMOTE_CP := scp
+REMOTE_DEST := $(REMOTE_USER)@$(REMOTE_HOST):
+endif
+
 # Build configuration
 GO := go
 GOFLAGS := -v
 VERSION := 1.0.0+$(shell git describe --always --dirty 2>/dev/null || echo unknown)
 LDFLAGS := -s -w -X main.version=$(VERSION)
-REMOTE_ENV = REMOTE_USER="$(REMOTE_USER)" REMOTE_HOST="$(REMOTE_HOST)" REMOTE_PATH="$(REMOTE_PATH)" BUNDLE="$(BUNDLE)" MIGRATE="$(MIGRATE)"
+REMOTE_ENV = REMOTE_USER="$(REMOTE_USER)" REMOTE_HOST="$(REMOTE_HOST)" REMOTE_PATH="$(REMOTE_PATH)" BUNDLE="$(BUNDLE)" ON_TARGET="$(ON_TARGET)" MIGRATE="$(MIGRATE)"
 
 help: ## Show this help message
 	@echo "Boat Finder - Makefile Commands"
@@ -67,24 +81,28 @@ deploy-config: ## Overwrite the remote config.json with your local copy (holds S
 	@test -f config.json || { \
 		echo "No local config.json - it is gitignored, so the server's copy is the only one."; \
 		echo "Edit it in place instead:"; \
-		echo "  ssh $(REMOTE_USER)@$(REMOTE_HOST) 'nano $(REMOTE_PATH)/config.json'"; \
+		echo "  $(REMOTE_TTY) 'nano $(REMOTE_PATH)/config.json'"; \
 		exit 1; \
 	}
 	@echo "Overwriting $(REMOTE_PATH)/config.json with the local copy..."
-	scp config.json $(REMOTE_USER)@$(REMOTE_HOST):$(REMOTE_PATH)/
+	$(REMOTE_CP) config.json $(REMOTE_DEST)$(REMOTE_PATH)/
 
 install-remote: ## Install database and Liquibase on remote server
 	@echo "Installing PostgreSQL and Liquibase on remote server..."
-	ssh -t $(REMOTE_USER)@$(REMOTE_HOST) "cd $(REMOTE_PATH) && sudo ./install-db.sh"
-	ssh $(REMOTE_USER)@$(REMOTE_HOST) "cd $(REMOTE_PATH) && ./install-liquibase.sh"
+	$(REMOTE_TTY) "cd $(REMOTE_PATH) && sudo ./install-db.sh"
+	$(REMOTE_SH) "cd $(REMOTE_PATH) && ./install-liquibase.sh"
 
 install-playwright: ## Install Playwright on remote server
+ifeq ($(ON_TARGET),1)
+	@echo "Already on the target: run 'make install-playwright-local' instead."
+else
 	@echo "Installing Playwright drivers on remote server..."
 	@echo "Copying Playwright driver and browsers from local cache..."
-	ssh $(REMOTE_USER)@$(REMOTE_HOST) "mkdir -p ~/.cache/ms-playwright ~/.cache/ms-playwright-go"
+	$(REMOTE_SH) "mkdir -p ~/.cache/ms-playwright ~/.cache/ms-playwright-go"
 	rsync -az --delete ~/.cache/ms-playwright/ $(REMOTE_USER)@$(REMOTE_HOST):~/.cache/ms-playwright/
 	rsync -az --delete ~/.cache/ms-playwright-go/ $(REMOTE_USER)@$(REMOTE_HOST):~/.cache/ms-playwright-go/
 	@echo "Playwright installation complete!"
+endif
 
 install-playwright-local: ## Install Playwright locally (run this first on dev machine)
 	@echo "Installing Playwright drivers locally..."
@@ -93,43 +111,43 @@ install-playwright-local: ## Install Playwright locally (run this first on dev m
 
 setup-db: ## Setup database on remote server
 	@echo "Setting up database on remote server..."
-	ssh -t $(REMOTE_USER)@$(REMOTE_HOST) "cd $(REMOTE_PATH) && sudo ./setup-db.sh"
+	$(REMOTE_TTY) "cd $(REMOTE_PATH) && sudo ./setup-db.sh"
 
 migrate-remote: ## Run Liquibase migrations on remote server
 	@echo "Running database migrations on remote server..."
-	ssh $(REMOTE_USER)@$(REMOTE_HOST) "cd $(REMOTE_PATH) && ~/liquibase/liquibase --defaults-file=liquibase.properties update"
+	$(REMOTE_SH) "cd $(REMOTE_PATH) && ~/liquibase/liquibase --defaults-file=liquibase.properties update"
 
 run-remote: ## Run the scraper once on remote server
-	ssh $(REMOTE_USER)@$(REMOTE_HOST) "cd $(REMOTE_PATH) && ./run.sh -once"
+	$(REMOTE_SH) "cd $(REMOTE_PATH) && ./run.sh -once"
 
 probe-remote: ## Render a URL on the server and report how it can be scraped (URL=... [FRAGMENT=...])
 	@test -n "$(URL)" || { echo "usage: make probe-remote URL=https://... [FRAGMENT=/boat-for-sale/]"; exit 1; }
 	@echo "Building probe..."
 	@mkdir -p $(BUILD_DIR)
 	GOOS=linux GOARCH=amd64 $(GO) build -ldflags "$(LDFLAGS)" -o $(BUILD_DIR)/$(PROBE_BINARY) ./cmd/probe-site
-	scp $(BUILD_DIR)/$(PROBE_BINARY) $(REMOTE_USER)@$(REMOTE_HOST):$(REMOTE_PATH)/bin/
-	ssh $(REMOTE_USER)@$(REMOTE_HOST) "cd $(REMOTE_PATH) && ./bin/$(PROBE_BINARY) '$(URL)' '$(FRAGMENT)'"
+	$(REMOTE_CP) $(BUILD_DIR)/$(PROBE_BINARY) $(REMOTE_DEST)$(REMOTE_PATH)/bin/
+	$(REMOTE_SH) "cd $(REMOTE_PATH) && ./bin/$(PROBE_BINARY) '$(URL)' '$(FRAGMENT)'"
 
 digest-remote: ## Email a digest of all currently available boats (ARGS="-since 72h" to catch up)
-	ssh $(REMOTE_USER)@$(REMOTE_HOST) "cd $(REMOTE_PATH) && ./bin/$(BINARY_NAME) -config $(REMOTE_PATH)/config.json -digest $(ARGS)"
+	$(REMOTE_SH) "cd $(REMOTE_PATH) && ./bin/$(BINARY_NAME) -config $(REMOTE_PATH)/config.json -digest $(ARGS)"
 
 logs: ## View remote logs
-	ssh $(REMOTE_USER)@$(REMOTE_HOST) "tail -100 $(REMOTE_PATH)/logs/scraper.log"
+	$(REMOTE_SH) "tail -100 $(REMOTE_PATH)/logs/scraper.log"
 
 status: ## Check status on remote server
-	@ssh $(REMOTE_USER)@$(REMOTE_HOST) "cd $(REMOTE_PATH) && if [ -f boat-finder.pid ]; then PID=\$$(cat boat-finder.pid); if ps -p \$$PID > /dev/null; then echo 'Scraper is running (PID: '\$$PID')'; else echo 'Scraper is not running (stale PID)'; fi; else echo 'Scraper is not running'; fi"
+	@$(REMOTE_SH) "cd $(REMOTE_PATH) && if [ -f boat-finder.pid ]; then PID=\$$(cat boat-finder.pid); if ps -p \$$PID > /dev/null; then echo 'Scraper is running (PID: '\$$PID')'; else echo 'Scraper is not running (stale PID)'; fi; else echo 'Scraper is not running'; fi"
 
 stop: ## Stop the scraper on remote server
-	ssh $(REMOTE_USER)@$(REMOTE_HOST) "cd $(REMOTE_PATH) && ./stop.sh"
+	$(REMOTE_SH) "cd $(REMOTE_PATH) && ./stop.sh"
 
 query-remote: ## Run query tool on remote server
-	ssh $(REMOTE_USER)@$(REMOTE_HOST) "cd $(REMOTE_PATH) && ./bin/$(QUERY_BINARY) $(ARGS)"
+	$(REMOTE_SH) "cd $(REMOTE_PATH) && ./bin/$(QUERY_BINARY) $(ARGS)"
 
 db-shell: ## Connect to PostgreSQL on remote server
-	ssh -t $(REMOTE_USER)@$(REMOTE_HOST) "PGPASSWORD=boat_finder_pass psql -U boat_finder -h localhost -d boat_finder"
+	$(REMOTE_TTY) "PGPASSWORD=boat_finder_pass psql -U boat_finder -h localhost -d boat_finder"
 
 db-count: ## Show count of listings on remote server
-	ssh $(REMOTE_USER)@$(REMOTE_HOST) "PGPASSWORD=boat_finder_pass psql -U boat_finder -h localhost -d boat_finder -c 'SELECT COUNT(*) as total, COUNT(*) FILTER (WHERE is_active = true) as active FROM listings;'"
+	$(REMOTE_SH) "PGPASSWORD=boat_finder_pass psql -U boat_finder -h localhost -d boat_finder -c 'SELECT COUNT(*) as total, COUNT(*) FILTER (WHERE is_active = true) as active FROM listings;'"
 
 # First install: Liquibase and the database do not exist until later steps.
 full-deploy: MIGRATE = 0
