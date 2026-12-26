@@ -53,7 +53,7 @@ log_error() {
 # Check if binary exists
 if [ ! -f "$BINARY" ]; then
     log_error "Binary not found: $BINARY"
-    log_error "Please run 'make deploy' from your development machine"
+    log_error "Please run 'make deploy' from the project checkout"
     exit 1
 fi
 

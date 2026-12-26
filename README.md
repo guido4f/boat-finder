@@ -181,9 +181,12 @@ make build
 ### Deploy
 
 ```bash
-make deploy         # Deploy to remote server
-make run-remote     # Run on remote server
+make deploy   # Build and install into /opt/boat-finder on this machine
+make check    # Show the installed version
+make run      # Scrape once with the live install
 ```
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for details.
 
 ### Database Migrations
 

@@ -1,86 +1,29 @@
-#!/bin/bash
-#
-# Stop the Boat Finder scraper
-#
+#!/usr/bin/env bash
+# Stop any running scrape, however it was started (cron, run.sh or by hand).
+set -euo pipefail
 
-set -e
+app=${APP_DIR:-/opt/boat-finder}
 
-# Get the directory where this script is located
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BASE_DIR="$(dirname "$SCRIPT_DIR")"
-PID_FILE="$BASE_DIR/boat-finder.pid"
+# Match the exact process name. Matching the full command line (pgrep -f) would
+# also hit shells and editors that merely have a boat-finder path open.
+running() { pgrep -x -u "$(id -u)" boat-finder; }
 
-# Colors
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-NC='\033[0m'
-
-log_info() {
-    echo -e "${GREEN}[INFO]${NC} $1"
-}
-
-log_warn() {
-    echo -e "${YELLOW}[WARN]${NC} $1"
-}
-
-log_error() {
-    echo -e "${RED}[ERROR]${NC} $1"
-}
-
-# Check if PID file exists
-if [ ! -f "$PID_FILE" ]; then
-    log_warn "PID file not found. Checking for running processes..."
-
-    # Try to find running boat-finder processes
-    PIDS=$(pgrep -f "boat-finder" || true)
-
-    if [ -z "$PIDS" ]; then
-        log_info "No boat-finder processes found"
-        exit 0
-    fi
-
-    log_info "Found running processes: $PIDS"
-    echo "$PIDS" | while read PID; do
-        log_info "Killing process $PID..."
-        kill "$PID" 2>/dev/null || true
-    done
-
-    log_info "All boat-finder processes stopped"
-    exit 0
+if ! pids=$(running); then
+  echo 'Scraper is not running.'
+  rm -f "$app/boat-finder.pid"
+  exit 0
 fi
 
-# Read PID from file
-PID=$(cat "$PID_FILE")
-
-# Check if process is running
-if ! ps -p "$PID" > /dev/null 2>&1; then
-    log_warn "Process $PID is not running (stale PID file)"
-    rm -f "$PID_FILE"
-    exit 0
-fi
-
-# Stop the process
-log_info "Stopping boat-finder (PID: $PID)..."
-kill "$PID"
-
-# Wait for process to stop (with timeout)
-TIMEOUT=10
-COUNTER=0
-
-while ps -p "$PID" > /dev/null 2>&1 && [ $COUNTER -lt $TIMEOUT ]; do
-    sleep 1
-    COUNTER=$((COUNTER + 1))
+echo "Stopping boat-finder (PID: ${pids//$'\n'/ })..."
+kill $pids 2>/dev/null || true
+for _ in {1..10}; do
+  running >/dev/null || break
+  sleep 1
 done
-
-# Check if process stopped
-if ps -p "$PID" > /dev/null 2>&1; then
-    log_warn "Process did not stop gracefully. Forcing..."
-    kill -9 "$PID" 2>/dev/null || true
-    sleep 1
+if pids=$(running); then
+  echo 'Did not stop within 10 seconds; forcing.'
+  kill -9 $pids 2>/dev/null || true
 fi
 
-# Remove PID file
-rm -f "$PID_FILE"
-
-log_info "Boat-finder stopped successfully"
+rm -f "$app/boat-finder.pid"
+echo 'Stopped.'

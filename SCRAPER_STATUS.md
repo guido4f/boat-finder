@@ -159,7 +159,7 @@
 
 ```bash
 # Run scraper once
-make run-remote
+make run
 
 # View logs
 make logs

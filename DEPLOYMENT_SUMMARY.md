@@ -1,5 +1,8 @@
 # Deployment System - Summary
 
+> **Historical.** Written when Boat Finder was deployed to a separate server over SSH.
+> Its commands no longer apply; see [DEPLOYMENT.md](DEPLOYMENT.md).
+
 ## ✅ Created Files
 
 ### Makefile

@@ -1,5 +1,8 @@
 # Boat Finder - Deployment Complete ✓
 
+> **Historical.** Written when Boat Finder was deployed to a separate server over SSH.
+> Its commands no longer apply; see [DEPLOYMENT.md](DEPLOYMENT.md).
+
 The boat-finder application has been successfully deployed to `james@192.168.1.20:/opt/boat-finder`.
 
 ## Deployment Summary

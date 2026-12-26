@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs on the target from the extracted deployment bundle (see remote.sh).
+# Installs the bundle assembled by 'make bundle'; normally run by 'make deploy'.
 # Needs no sudo: the install directory belongs to the deploying user.
 #
 #   install-bundle.sh             install or upgrade
@@ -15,7 +15,7 @@ binaries=(boat-finder boat-query)
 fail() { echo "ERROR: $*" >&2; exit 1; }
 
 if [[ ! -d $app || ! -w $app ]]; then
-  fail "$app is missing or not writable. Create it first with scripts/create-remote-dir.sh."
+  fail "$app is missing or not writable. Create it first with 'make create-dir'."
 fi
 
 # A scrape in progress would be reading the schema we may be about to change.
@@ -51,7 +51,7 @@ mkdir -p "$app"/{bin/previous,logs,data,db/migrations}
 
 install -m 644 "$bundle/db/changelog.xml" "$app/db/changelog.xml"
 install -m 644 "$bundle"/db/migrations/*.xml "$app/db/migrations/"
-# Holds the database password, which may have been changed on the server.
+# Holds the database password, which may have been changed in the live copy.
 [[ -f $app/liquibase.properties ]] ||
   install -m 600 "$bundle/liquibase.properties" "$app/liquibase.properties"
 
@@ -63,7 +63,7 @@ elif [[ -x $liquibase ]]; then
   (cd "$app" && "$liquibase" --defaults-file=liquibase.properties update) ||
     fail 'Migration failed. The old binaries are still in place.'
 else
-  fail "Liquibase not found at $liquibase. Run 'make install-remote', or deploy with MIGRATE=0."
+  fail "Liquibase not found at $liquibase. Run 'make install-deps', or deploy with MIGRATE=0."
 fi
 
 for name in "${binaries[@]}"; do

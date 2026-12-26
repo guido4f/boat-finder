@@ -3,18 +3,17 @@
 ## Initial Deployment (One Time)
 
 ```bash
-# From your local development machine
 make full-deploy
 ```
 
-This will install everything on `james@192.168.1.20:/opt/boat-finder`
+This will install everything in `/opt/boat-finder` on this machine
 
 ## Daily Usage
 
 ### Run Scraper Once
 
 ```bash
-make run-remote
+make run
 ```
 
 ### Check Results
@@ -24,7 +23,7 @@ make run-remote
 make db-count
 
 # Query boats
-make query-remote ARGS="-manufacturer Moody -max-price 60000"
+make query ARGS="-manufacturer Moody -max-price 60000"
 
 # View logs
 make logs
@@ -41,35 +40,32 @@ make logs          # View logs
 make db-shell      # Open database console
 ```
 
-## Setup Cron Job (Run Daily at 6 AM)
-
-SSH to the server:
+## Setup Cron Job (Run Daily at 11 AM)
 
 ```bash
-ssh james@192.168.1.20
 crontab -e
 ```
 
 Add this line:
 
 ```
-0 6 * * * cd /opt/boat-finder && ./run.sh -once >> logs/cron.log 2>&1
+0 11 * * * cd /opt/boat-finder && ./bin/boat-finder -once -config config.json >> logs/cron.log 2>&1
 ```
 
 ## Query Examples
 
 ```bash
 # Moody boats in UK under £60k
-make query-remote ARGS="-manufacturer Moody -country UK -max-price 60000"
+make query ARGS="-manufacturer Moody -country UK -max-price 60000"
 
 # Boats with shallow draft
-make query-remote ARGS="-max-draft 1.5"
+make query ARGS="-max-draft 1.5"
 
 # Search by keel type
-make query-remote ARGS="-keel-type scheel"
+make query ARGS="-keel-type scheel"
 
 # Full-text search
-make query-remote ARGS="-search 'bluewater cruising'"
+make query ARGS="-search 'bluewater cruising'"
 ```
 
 ## Troubleshooting
@@ -88,10 +84,10 @@ make db-count
 **Problem: Need to restart**
 ```bash
 make stop
-make run-remote
+make run
 ```
 
-## File Locations on Remote Server
+## File Locations
 
 - Binaries: `/opt/boat-finder/bin/`
 - Logs: `/opt/boat-finder/logs/scraper.log`
