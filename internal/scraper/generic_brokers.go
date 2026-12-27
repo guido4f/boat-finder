@@ -423,6 +423,7 @@ func listingFromBrokerText(source, link, title, text string) *models.Listing {
 		fmt.Sscanf(m, "%d", &l.Year)
 	}
 	PopulateListingLength(l)
+	extractDraftToListing(text, l)
 	return l
 }
 
@@ -438,6 +439,9 @@ func mergeBrokerFields(l *models.Listing, text string) {
 	if l.LengthFt == nil && l.LengthM == nil {
 		l.Description += " " + text
 		PopulateListingLength(l)
+	}
+	if l.DraftM == nil {
+		extractDraftToListing(text, l)
 	}
 }
 

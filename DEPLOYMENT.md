@@ -61,8 +61,21 @@ It has no login, so anyone on the local network can use it. Do not forward the p
 from the router. It connects to the database read-only, and re-reads the listings at
 most once a minute.
 
+Boats not seen for 14 days are hidden unless "Include old adverts" is ticked, because
+sites that are no longer scraped never report theirs as gone.
+
 Prices in euros and dollars are filtered and sorted using approximate rates set in
 `cmd/web/search.go`.
+
+## Draft lookup
+
+Most sites give a boat's draft only on its own page. After the email is sent, each run
+opens up to 300 such pages per site, those matching the search criteria first, and
+each page only once. To work through the backlog sooner, without scraping or emailing:
+
+```bash
+cd /opt/boat-finder && ./bin/boat-finder -config config.json -drafts 300
+```
 
 ## Schedule
 

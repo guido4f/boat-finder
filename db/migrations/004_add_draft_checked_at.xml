@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <changeSet id="004-add-draft-checked-at" author="claude">
+        <comment>
+            Record when a boat's own page was read for its draft, so that each
+            page is opened once rather than on every run.
+        </comment>
+
+        <addColumn tableName="listings">
+            <column name="draft_checked_at" type="TIMESTAMP">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+
+        <rollback>
+            <dropColumn tableName="listings" columnName="draft_checked_at"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

@@ -49,11 +49,12 @@ dt { color: var(--soft); } dd { margin: 0; overflow-wrap: anywhere; }
 <main class="single">
   <h1>{{.Name}}</h1>
   <p class="price" style="text-align:left">{{price .}} <small>{{approx .}}</small></p>
+  {{if .Old}}<p class="note">Last seen {{date .LastSeen}}, so it has probably been sold or withdrawn.</p>{{end}}
   <p><a href="{{.URL}}" target="_blank" rel="noopener noreferrer">View the advert on {{.Source}}</a></p>
   <dl>
     {{if .Year}}<dt>Year</dt><dd>{{.Year}}</dd>{{end}}
     {{if .Feet}}<dt>Length</dt><dd>{{feet .Feet}}</dd>{{end}}
-    {{with .DraftM}}<dt>Draft</dt><dd>{{.}} m</dd>{{end}}
+    {{with .DraftM}}<dt>Draft</dt><dd>{{metres .}}</dd>{{end}}
     {{with .KeelType}}<dt>Keel</dt><dd>{{.}}</dd>{{end}}
     {{with place .}}<dt>Location</dt><dd>{{.}}</dd>{{end}}
     {{with .DistanceKm}}<dt>From Swanage</dt><dd>{{km .}}, straight line</dd>{{end}}
@@ -100,6 +101,7 @@ dt { color: var(--soft); } dd { margin: 0; overflow-wrap: anywhere; }
         <option value="year-desc"{{if eq .F.Sort "year-desc"}} selected{{end}}>Most recently built</option>
       </select></label>
       <label class="check"><input type="checkbox" name="unknown" value="1"{{if .F.Unknown}} checked{{end}}> Include boats that don't state these details</label>
+      <label class="check"><input type="checkbox" name="old" value="1"{{if .F.Old}} checked{{end}}> Include old adverts, not seen for 14 days or more</label>
       <button>Search</button>
     </form>
     <p><a href="{{.Preset}}">Use my email alert criteria</a><br><a href="/">Clear filters</a></p>
@@ -112,7 +114,7 @@ dt { color: var(--soft); } dd { margin: 0; overflow-wrap: anywhere; }
       <li class="boat">
         <h2><a href="/boat/{{.ID}}">{{.Name}}</a></h2>
         <div class="price">{{if .GBP}}{{price .}}{{else}}<span class="unpriced">{{price .}}</span>{{end}}{{with approx .}}<small>{{.}}</small>{{end}}</div>
-        <div class="meta">{{if .Year}}{{.Year}} · {{end}}{{if .Feet}}{{feet .Feet}} · {{end}}{{with place .}}{{.}} · {{end}}{{with .DistanceKm}}{{km .}} · {{end}}seen {{date .FirstSeen}}</div>
+        <div class="meta">{{if .Year}}{{.Year}} · {{end}}{{if .Feet}}{{feet .Feet}} · {{end}}{{with .DraftM}}draft {{metres .}} · {{end}}{{with place .}}{{.}} · {{end}}{{with .DistanceKm}}{{km .}} · {{end}}seen {{date .FirstSeen}}{{if .Old}} · last seen {{date .LastSeen}}{{end}}</div>
         <div class="price meta"><a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Source}}</a></div>
       </li>
     {{else}}<li class="note">No boats match. Try removing a filter.</li>{{end}}

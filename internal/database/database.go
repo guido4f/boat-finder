@@ -87,8 +87,8 @@ func (db *DB) SaveListing(listing *models.Listing) error {
 				year = EXCLUDED.year,
 				length_ft = EXCLUDED.length_ft,
 				length_m = EXCLUDED.length_m,
-				draft_ft = EXCLUDED.draft_ft,
-				draft_m = EXCLUDED.draft_m,
+				draft_ft = COALESCE(EXCLUDED.draft_ft, listings.draft_ft),
+				draft_m = COALESCE(EXCLUDED.draft_m, listings.draft_m),
 				keel_type = EXCLUDED.keel_type,
 				price = EXCLUDED.price,
 				currency = EXCLUDED.currency,
@@ -123,7 +123,8 @@ func (db *DB) SaveListing(listing *models.Listing) error {
 		return fmt.Errorf("failed to check existing listing: %w", err)
 	}
 
-	// Existing listing - update
+	// Existing listing - update. A draft already known is kept when this scrape
+	// has none: it comes from the boat's own page, which is read only once.
 	listing.ID = existingID
 	listing.FirstSeen = firstSeen
 	listing.NotifiedAt = nullTimePtr(notifiedAt)
@@ -133,7 +134,7 @@ func (db *DB) SaveListing(listing *models.Listing) error {
 	_, err = db.conn.Exec(`
 		UPDATE listings SET
 			url = $1, title = $2, manufacturer = $3, model = $4, year = $5,
-			length_ft = $6, length_m = $7, draft_ft = $8, draft_m = $9, keel_type = $10,
+			length_ft = $6, length_m = $7, draft_ft = COALESCE($8, draft_ft), draft_m = COALESCE($9, draft_m), keel_type = $10,
 			price = $11, currency = $12, country = $13, location = $14,
 			latitude = $15, longitude = $16, distance_km = $17,
 			description = $18, broker = $19, contact = $20,
@@ -157,6 +158,39 @@ func (db *DB) SetLength(id int64, lengthFt, lengthM float64) error {
 		"UPDATE listings SET length_ft = $1, length_m = $2 WHERE id = $3",
 		lengthFt, lengthM, id,
 	)
+	return err
+}
+
+// ListingsMissingDraft returns the active listings from the given sources, seen
+// since the given time, whose draft is unknown and has not been looked up.
+func (db *DB) ListingsMissingDraft(sources []string, seenSince time.Time) ([]*models.Listing, error) {
+	rows, err := db.conn.Query(`
+		SELECT id, listing_id, source, url, title, manufacturer, model, year,
+			   length_ft, length_m, draft_ft, draft_m, keel_type,
+			   price, currency, country, location,
+			   latitude, longitude, distance_km,
+			   description, broker, contact,
+			   first_seen, last_seen, is_active, notified_at
+		FROM listings
+		WHERE is_active = true AND source = ANY($1) AND last_seen >= $2
+			AND draft_m IS NULL AND draft_checked_at IS NULL
+		ORDER BY first_seen DESC
+	`, pq.Array(sources), seenSince)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	return db.scanListings(rows)
+}
+
+// RecordDraftCheck stores the result of reading a boat's own page for its
+// draft. A nil draft records that the page did not give one.
+func (db *DB) RecordDraftCheck(id int64, draftFt, draftM *float64) error {
+	_, err := db.conn.Exec(`
+		UPDATE listings SET draft_ft = COALESCE($1, draft_ft), draft_m = COALESCE($2, draft_m),
+			draft_checked_at = $3 WHERE id = $4
+	`, draftFt, draftM, time.Now(), id)
 	return err
 }
 

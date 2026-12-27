@@ -24,6 +24,8 @@ import (
 // what it did not see says nothing about what is still for sale.
 var ErrIncomplete = errors.New("scrape did not reach the end of the source")
 
+var errDisallowed = errors.New("URL disallowed by robots.txt")
+
 // Scraper interface that all site scrapers must implement
 type Scraper interface {
 	Name() string
@@ -149,7 +151,7 @@ func (bs *BaseScraper) checkRobots(rawURL string) error {
 		return nil
 	}
 	if !robotsData.IsAllowed(robotsPath(rawURL)) {
-		return fmt.Errorf("URL disallowed by robots.txt: %s", rawURL)
+		return fmt.Errorf("%w: %s", errDisallowed, rawURL)
 	}
 	if delay := robotsData.GetCrawlDelay(); delay > 0 {
 		time.Sleep(delay)

@@ -37,6 +37,7 @@ func run() int {
 	digest := flag.Bool("digest", false, "Email a digest of every boat currently available that matches the search criteria, then exit")
 	since := flag.Duration("since", 0, "With -digest, only include boats first seen within this window (e.g. 72h)")
 	seed := flag.Bool("seed", false, "Run once, saving every boat and marking the matches as already notified without emailing them. For the first run after a source starts returning its whole back catalogue.")
+	drafts := flag.Int("drafts", 0, "Look up missing drafts on the boats' own pages, up to this many per site, then exit. Neither scrapes nor emails.")
 	flag.Parse()
 
 	if *showVersion {
@@ -92,6 +93,11 @@ func run() int {
 	// cheap and safe to re-run.
 	if *digest {
 		return runDigest(db, notifier, cfg, *since)
+	}
+
+	if *drafts > 0 {
+		lookupDrafts(ctx, db, notifier, cfg, *drafts)
+		return 0
 	}
 
 	// Track time of last run for detecting new listings
@@ -197,6 +203,51 @@ func runDigest(db *database.DB, notifier *notification.Notifier, cfg *config.Con
 	notifier.NotifyDigest(matching, window)
 
 	return 0
+}
+
+const (
+	// draftsPerRun bounds how many boats' pages a run opens per site to find
+	// their draft. At 20 requests a minute this adds up to 15 minutes, after
+	// the email has gone, until the backlog is cleared.
+	draftsPerRun = 300
+	// draftsBeforeEmail bounds the same for the boats about to be emailed.
+	draftsBeforeEmail = 50
+)
+
+// lookupDrafts reads boats' own pages for drafts the index pages left out,
+// taking those that match the search criteria first.
+func lookupDrafts(ctx context.Context, db *database.DB, notifier *notification.Notifier, cfg *config.Config, perSite int) {
+	missing, err := db.ListingsMissingDraft(scraper.DraftSources, time.Now().Add(-72*time.Hour))
+	if err != nil {
+		notifier.NotifyError("Finding listings with no draft", err)
+		return
+	}
+	criteria := searchCriteriaFrom(cfg)
+	matches := make(map[int64]bool, len(missing))
+	for _, l := range missing {
+		matches[l.ID] = l.Matches(criteria)
+	}
+	sort.SliceStable(missing, func(i, j int) bool {
+		return matches[missing[i].ID] && !matches[missing[j].ID]
+	})
+	taken := make(map[string]int)
+	var batch []*models.Listing
+	for _, l := range missing {
+		if taken[l.Source] < perSite {
+			taken[l.Source]++
+			batch = append(batch, l)
+		}
+	}
+	notifier.NotifyInfo(fmt.Sprintf("Looking up drafts for %d of %d boats without one", len(batch), len(missing)))
+	readDrafts(ctx, db, notifier, cfg, batch)
+}
+
+func readDrafts(ctx context.Context, db *database.DB, notifier *notification.Notifier, cfg *config.Config, listings []*models.Listing) {
+	scraper.LookupDrafts(ctx, &cfg.Scraper, listings, func(l *models.Listing) {
+		if err := db.RecordDraftCheck(l.ID, l.DraftFt, l.DraftM); err != nil {
+			notifier.NotifyError(fmt.Sprintf("Saving draft for %s", l.URL), err)
+		}
+	})
 }
 
 // minSeenFraction is the share of a source's active listings a run must still
@@ -336,6 +387,11 @@ func runScrape(ctx context.Context, scraperMgr *scraper.Manager, db *database.DB
 		notifier.NotifyError("Getting stats", err)
 	}
 
+	// The email shows the draft, so find it for these boats first.
+	if !seed {
+		readDrafts(ctx, db, notifier, cfg, newListings[:min(len(newListings), draftsBeforeEmail)])
+	}
+
 	// Notify about new listings, and only record them as notified once the
 	// email has actually gone out.
 	if seed && len(newListings) > 0 {
@@ -356,6 +412,8 @@ func runScrape(ctx context.Context, scraperMgr *scraper.Manager, db *database.DB
 			notifier.NotifyError("Recording notified listings", err)
 		}
 	}
+
+	lookupDrafts(ctx, db, notifier, cfg, draftsPerRun)
 
 	// Display statistics
 	duration := time.Since(startTime)

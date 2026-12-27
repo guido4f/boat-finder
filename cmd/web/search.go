@@ -28,6 +28,7 @@ type boat struct {
 	Type     string // "sail", "motor" or ""
 	GBP      float64
 	Feet     float64
+	Old      bool // not seen for a while, so probably sold or withdrawn
 	nameText string
 	fullText string
 	place    string
@@ -81,6 +82,24 @@ func hasWords(text, query string) bool {
 	return true
 }
 
+// oldAfter is how long a boat can go unseen before it is hidden. Sites that are
+// no longer scraped never report their boats gone.
+const oldAfter = 14 * 24 * time.Hour
+
+// markOld flags boats left behind by the most recent scrape. Measuring from
+// that rather than from now keeps the site useful if scraping stops.
+func markOld(boats []*boat) {
+	var latest time.Time
+	for _, b := range boats {
+		if b.LastSeen.After(latest) {
+			latest = b.LastSeen
+		}
+	}
+	for _, b := range boats {
+		b.Old = latest.Sub(b.LastSeen) > oldAfter
+	}
+}
+
 type filter struct {
 	Name, Text, Place, Type, Source, Sort string
 	MinPrice, MaxPrice                    float64
@@ -88,6 +107,7 @@ type filter struct {
 	MinYear, MaxYear                      float64
 	MaxDraft, MaxDistance                 float64
 	Days                                  float64
+	Old                                   bool // keep boats not seen for a while
 	Unknown                               bool // keep boats that do not state a filtered value
 }
 
@@ -107,13 +127,16 @@ func parseFilter(q url.Values) filter {
 		MinLength: number("minlength"), MaxLength: number("maxlength"),
 		MinYear: number("minyear"), MaxYear: number("maxyear"),
 		MaxDraft: number("maxdraft"), MaxDistance: number("maxdistance"),
-		Days: number("days"), Unknown: q.Get("unknown") == "1",
+		Days: number("days"), Unknown: q.Get("unknown") == "1", Old: q.Get("old") == "1",
 	}
 }
 
 // match returns whether a boat fits, and if it does, whether that is only
 // because a value being filtered on is missing from the advert.
 func (f filter) match(b *boat, now time.Time) (ok, unsure bool) {
+	if b.Old && !f.Old {
+		return false, false
+	}
 	if !hasWords(b.nameText, f.Name) || !hasWords(b.fullText, f.Text) || !hasWords(b.place, f.Place) {
 		return false, false
 	}

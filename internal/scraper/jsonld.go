@@ -251,6 +251,8 @@ func applyLDProduct(listing *models.Listing, product ldProduct) {
 		switch {
 		case strings.Contains(name, "length") || name == "loa":
 			setLDLength(listing, value)
+		case (strings.Contains(name, "draft") || strings.Contains(name, "draught")) && !strings.Contains(name, "air"):
+			extractDraftToListing("draft: "+value, listing)
 		case strings.Contains(name, "keel") && listing.KeelType == "":
 			listing.KeelType = value
 		}

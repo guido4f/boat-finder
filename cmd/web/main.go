@@ -57,6 +57,7 @@ func (s *server) load() ([]*boat, error) {
 	for _, l := range listings {
 		boats = append(boats, newBoat(l))
 	}
+	markOld(boats)
 	s.boats, s.loadedAt = boats, time.Now()
 	return boats, nil
 }
@@ -88,8 +89,15 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 	page = min(max(page, 1), pages)
 	start := (page - 1) * pageSize
 
+	total := 0
+	for _, b := range boats {
+		if f.Old || !b.Old {
+			total++
+		}
+	}
+
 	d := pageData{
-		F: f, Total: len(boats), Found: len(found), Omitted: omitted,
+		F: f, Total: total, Found: len(found), Omitted: omitted,
 		Boats: found[start:min(start+pageSize, len(found))],
 		Page:  page, Pages: pages, Sources: sources(boats), Preset: s.preset,
 		ShowAll: link(q, "unknown", "1"),
@@ -206,8 +214,9 @@ var funcs = template.FuncMap{
 		}
 		return "about £" + thousands(math.Round(b.GBP/100)*100)
 	},
-	"feet": func(n float64) string { return fmt.Sprintf("%.0f ft (%.1f m)", n, n*0.3048) },
-	"km":   func(n *float64) string { return thousands(*n) + " km away" },
+	"feet":   func(n float64) string { return fmt.Sprintf("%.0f ft (%.1f m)", n, n*0.3048) },
+	"metres": func(n *float64) string { return strconv.FormatFloat(*n, 'f', -1, 64) + " m" },
+	"km":     func(n *float64) string { return thousands(*n) + " km away" },
 	"num": func(n float64) string {
 		if n == 0 {
 			return ""

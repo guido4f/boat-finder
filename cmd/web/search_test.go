@@ -74,3 +74,18 @@ func TestCleanTitle(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestOldAdverts(t *testing.T) {
+	now := time.Now()
+	boats := testBoats(now)
+	for i, b := range boats {
+		b.LastSeen = now.AddDate(0, 0, -30-10*i) // scraping itself stopped a month ago
+	}
+	markOld(boats)
+	if found, _ := search(boats, filter{}, now); len(found) != 2 {
+		t.Errorf("got %d current boats, want 2", len(found))
+	}
+	if found, _ := search(boats, filter{Old: true}, now); len(found) != 4 {
+		t.Errorf("got %d boats including old, want 4", len(found))
+	}
+}
