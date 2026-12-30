@@ -58,6 +58,7 @@ func (s *server) load() ([]*boat, error) {
 		boats = append(boats, newBoat(l))
 	}
 	markOld(boats)
+	boats = groupBoats(boats)
 	s.boats, s.loadedAt = boats, time.Now()
 	return boats, nil
 }
@@ -119,9 +120,11 @@ func (s *server) detail(w http.ResponseWriter, r *http.Request) {
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	for _, b := range boats {
-		if b.ID == id {
-			s.render(w, pageData{Boat: b})
-			return
+		for _, l := range b.Adverts {
+			if l.ID == id {
+				s.render(w, pageData{Boat: b})
+				return
+			}
 		}
 	}
 	http.Error(w, "That boat is no longer listed.", http.StatusNotFound)
@@ -160,9 +163,11 @@ func sources(boats []*boat) []string {
 	seen := map[string]bool{}
 	var names []string
 	for _, b := range boats {
-		if !seen[b.Source] {
-			seen[b.Source] = true
-			names = append(names, b.Source)
+		for _, l := range b.Adverts {
+			if !seen[l.Source] {
+				seen[l.Source] = true
+				names = append(names, l.Source)
+			}
 		}
 	}
 	sort.Strings(names)

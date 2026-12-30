@@ -89,3 +89,29 @@ func TestOldAdverts(t *testing.T) {
 		t.Errorf("got %d boats including old, want 4", len(found))
 	}
 }
+
+func TestGroupBoats(t *testing.T) {
+	now := time.Now()
+	listing := func(id int64, source string) *models.Listing {
+		return &models.Listing{ID: id, Source: source, Title: "Moody 38", Year: 1990, LengthM: ptr(11.6),
+			Price: ptr(60000), Currency: "GBP", FirstSeen: now.Add(-time.Duration(id) * 24 * time.Hour), LastSeen: now}
+	}
+	a, b := listing(1, "abya"), listing(2, "apolloduck")
+	a.DraftM = ptr(1.5)
+	b.Location, b.DistanceKm = "Plymouth", ptr(150)
+	boats := groupBoats([]*boat{newBoat(a), newBoat(b)})
+	if len(boats) != 1 || len(boats[0].Adverts) != 2 {
+		t.Fatalf("got %d boats, want one with two adverts", len(boats))
+	}
+	if m := boats[0]; m.ID != 2 || m.DraftM == nil || m.Location != "Plymouth" || !m.FirstSeen.Equal(b.FirstSeen) {
+		t.Errorf("merged = %+v", m.Listing)
+	}
+	if a.Location != "" || b.DraftM != nil {
+		t.Error("merging changed the adverts themselves")
+	}
+	for _, source := range []string{"abya", "apolloduck"} {
+		if found, _ := search(boats, filter{Source: source}, now); len(found) != 1 {
+			t.Errorf("not found under %s", source)
+		}
+	}
+}

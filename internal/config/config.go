@@ -78,7 +78,7 @@ func Load(configPath string) (*Config, error) {
 			RateLimit:       getEnvAsInt("RATE_LIMIT", 60),
 			Timeout:         getEnvAsInt("TIMEOUT", 30),
 			MaxRetries:      getEnvAsInt("MAX_RETRIES", 3),
-			EnabledSites:    getEnvAsSlice("ENABLED_SITES", []string{"yachtworld", "apolloduck", "boats.com", "networkyachtbrokers", "moodyowners", "westerlyowners", "southerlybrokerage", "hallbergrassyowners", "beneteauowners", "hanseowners", "jeanneauowners", "vividbluemarine", "clarkeandcarter", "parkeradams", "clippermarine", "plymouthyachtsales", "peterkeatsboats", "boatshed", "itchenorbrokerage", "ancasta", "harbouryachts", "yachtsnet", "boatpoint", "rightboat", "rbsmarine", "davidmorrisboats", "seakers", "theyachtmarket", "berthon", "burtonwaters", "inspirationmarine", "watersideboatsales"}),
+			EnabledSites:    getEnvAsSlice("ENABLED_SITES", []string{"yachtworld", "apolloduck", "boats.com", "networkyachtbrokers", "moodyowners", "westerlyowners", "southerlybrokerage", "hallbergrassyowners", "beneteauowners", "hanseowners", "jeanneauowners", "vividbluemarine", "clarkeandcarter", "parkeradams", "clippermarine", "plymouthyachtsales", "peterkeatsboats", "boatshed", "itchenorbrokerage", "ancasta", "harbouryachts", "yachtsnet", "boatpoint", "rightboat", "rbsmarine", "davidmorrisboats", "seakers", "theyachtmarket", "berthon", "burtonwaters", "inspirationmarine", "watersideboatsales", "abya"}),
 			RespectRobots:   getEnvAsBool("RESPECT_ROBOTS", true),
 			ConcurrentSites: getEnvAsInt("CONCURRENT_SITES", 8),
 		},

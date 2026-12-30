@@ -50,7 +50,7 @@ dt { color: var(--soft); } dd { margin: 0; overflow-wrap: anywhere; }
   <h1>{{.Name}}</h1>
   <p class="price" style="text-align:left">{{price .}} <small>{{approx .}}</small></p>
   {{if .Old}}<p class="note">Last seen {{date .LastSeen}}, so it has probably been sold or withdrawn.</p>{{end}}
-  <p><a href="{{.URL}}" target="_blank" rel="noopener noreferrer">View the advert on {{.Source}}</a></p>
+  <p>{{range $i, $a := .Adverts}}{{if $i}}<br>{{end}}<a href="{{$a.URL}}" target="_blank" rel="noopener noreferrer">View the advert on {{$a.Source}}</a>{{end}}</p>
   <dl>
     {{if .Year}}<dt>Year</dt><dd>{{.Year}}</dd>{{end}}
     {{if .Feet}}<dt>Length</dt><dd>{{feet .Feet}}</dd>{{end}}
@@ -115,7 +115,7 @@ dt { color: var(--soft); } dd { margin: 0; overflow-wrap: anywhere; }
         <h2><a href="/boat/{{.ID}}">{{.Name}}</a></h2>
         <div class="price">{{if .GBP}}{{price .}}{{else}}<span class="unpriced">{{price .}}</span>{{end}}{{with approx .}}<small>{{.}}</small>{{end}}</div>
         <div class="meta">{{if .Year}}{{.Year}} · {{end}}{{if .Feet}}{{feet .Feet}} · {{end}}{{with .DraftM}}draft {{metres .}} · {{end}}{{with place .}}{{.}} · {{end}}{{with .DistanceKm}}{{km .}} · {{end}}seen {{date .FirstSeen}}{{if .Old}} · last seen {{date .LastSeen}}{{end}}</div>
-        <div class="price meta"><a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Source}}</a></div>
+        <div class="price meta">{{range $i, $a := .Adverts}}{{if $i}} · {{end}}<a href="{{$a.URL}}" target="_blank" rel="noopener noreferrer">{{$a.Source}}</a>{{end}}</div>
       </li>
     {{else}}<li class="note">No boats match. Try removing a filter.</li>{{end}}
     </ul>

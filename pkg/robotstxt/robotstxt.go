@@ -11,10 +11,10 @@ import (
 
 // RobotsData holds parsed robots.txt data
 type RobotsData struct {
-	userAgent    string
+	userAgent       string
 	disallowedPaths []string
 	allowedPaths    []string
-	crawlDelay   time.Duration
+	crawlDelay      time.Duration
 }
 
 // Parser handles robots.txt parsing
@@ -76,6 +76,7 @@ func (p *Parser) parse(r io.Reader) (*RobotsData, error) {
 
 	var currentUserAgent string
 	matchesOurAgent := false
+	inRules := false // a run of user-agent lines shares the rules after it
 
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
@@ -92,14 +93,20 @@ func (p *Parser) parse(r io.Reader) (*RobotsData, error) {
 		}
 
 		field := strings.ToLower(strings.TrimSpace(parts[0]))
-		value := strings.TrimSpace(parts[1])
+		value, _, _ := strings.Cut(parts[1], "#")
+		value = strings.TrimSpace(value)
+		if field == "allow" || field == "disallow" || field == "crawl-delay" {
+			inRules = true
+		}
 
 		switch field {
 		case "user-agent":
 			currentUserAgent = strings.ToLower(value)
 			// Check if this section applies to us
-			matchesOurAgent = currentUserAgent == "*" ||
-				strings.Contains(strings.ToLower(p.userAgent), currentUserAgent)
+			matches := currentUserAgent == "*" ||
+				(currentUserAgent != "" && strings.Contains(strings.ToLower(p.userAgent), currentUserAgent))
+			matchesOurAgent = matches || (matchesOurAgent && !inRules)
+			inRules = false
 
 		case "disallow":
 			if matchesOurAgent && value != "" {
@@ -123,24 +130,43 @@ func (p *Parser) parse(r io.Reader) (*RobotsData, error) {
 	return data, scanner.Err()
 }
 
-// IsAllowed checks if a path is allowed to be crawled
+// IsAllowed checks if a path (with its query) is allowed to be crawled. The
+// longest matching rule decides, and an allow wins a tie, as in RFC 9309.
 func (rd *RobotsData) IsAllowed(path string) bool {
-	// Check allowed paths first (they take precedence)
-	for _, allowed := range rd.allowedPaths {
-		if strings.HasPrefix(path, allowed) {
-			return true
+	return longestMatch(rd.allowedPaths, path) >= longestMatch(rd.disallowedPaths, path)
+}
+
+// longestMatch is the length of the longest rule matching the path, or -1.
+func longestMatch(rules []string, path string) int {
+	longest := -1
+	for _, rule := range rules {
+		if len(rule) > longest && ruleMatches(rule, path) {
+			longest = len(rule)
 		}
 	}
+	return longest
+}
 
-	// Check disallowed paths
-	for _, disallowed := range rd.disallowedPaths {
-		if strings.HasPrefix(path, disallowed) {
+// ruleMatches matches a path against a rule: a prefix, in which * stands for
+// any characters and a final $ for the end of the path.
+func ruleMatches(rule, path string) bool {
+	rule, anchored := strings.CutSuffix(rule, "$")
+	parts := strings.Split(rule, "*")
+	if !strings.HasPrefix(path, parts[0]) {
+		return false
+	}
+	rest := path[len(parts[0]):]
+	for i, part := range parts[1:] {
+		if anchored && i == len(parts)-2 {
+			return strings.HasSuffix(rest, part)
+		}
+		at := strings.Index(rest, part)
+		if at < 0 {
 			return false
 		}
+		rest = rest[at+len(part):]
 	}
-
-	// Default to allowed
-	return true
+	return !anchored || rest == ""
 }
 
 // GetCrawlDelay returns the crawl delay for this site

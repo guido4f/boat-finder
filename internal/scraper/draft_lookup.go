@@ -16,7 +16,7 @@ import (
 // on the index pages a scrape reads. Owners' forums are left out: a thread
 // discusses other boats too.
 var DraftSources = []string{
-	"apolloduck", "ancasta", "boatpoint", "clippermarine", "inspirationmarine",
+	"abya", "apolloduck", "ancasta", "boatpoint", "clippermarine", "inspirationmarine",
 	"networkyachtbrokers", "parkeradams", "yachtsnet",
 }
 

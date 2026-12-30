@@ -1,13 +1,16 @@
 package main
 
 import (
+	"cmp"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 	"unicode"
 
+	"boat-finder/internal/dedupe"
 	"boat-finder/internal/models"
 )
 
@@ -24,6 +27,7 @@ const minPlausiblePrice = 1000
 // advert does not say.
 type boat struct {
 	*models.Listing
+	Adverts  []*models.Listing // one for each site carrying this boat
 	Name     string
 	Type     string // "sail", "motor" or ""
 	GBP      float64
@@ -35,7 +39,7 @@ type boat struct {
 }
 
 func newBoat(l *models.Listing) *boat {
-	b := &boat{Listing: l, Name: cleanTitle(l.Title), Type: l.BoatType()}
+	b := &boat{Listing: l, Adverts: []*models.Listing{l}, Name: cleanTitle(l.Title), Type: l.BoatType()}
 	if b.Name == "" {
 		b.Name = "Untitled listing"
 	}
@@ -100,6 +104,83 @@ func markOld(boats []*boat) {
 	}
 }
 
+// groupBoats merges the adverts for one boat into one entry. Old adverts are
+// left as they are: Groups does not match them to current ones.
+func groupBoats(boats []*boat) []*boat {
+	listings := make([]*models.Listing, len(boats))
+	byListing := make(map[*models.Listing]*boat, len(boats))
+	for i, b := range boats {
+		listings[i] = b.Listing
+		byListing[b.Listing] = b
+	}
+	var merged []*boat
+	for _, g := range dedupe.Groups(listings) {
+		// The fullest advert leads, and the others fill in what it leaves out.
+		sort.SliceStable(g, func(i, j int) bool { return detail(g[i]) > detail(g[j]) })
+		b := byListing[g[0]]
+		if len(g) > 1 {
+			b = mergeAdverts(g, byListing)
+		}
+		merged = append(merged, b)
+	}
+	return merged
+}
+
+func detail(l *models.Listing) int {
+	n := 0
+	for _, known := range []bool{l.DistanceKm != nil, l.Year > 0, l.LengthM != nil, l.DraftM != nil, l.Location != "", l.Broker != ""} {
+		if known {
+			n++
+		}
+	}
+	return n
+}
+
+func mergeAdverts(g []*models.Listing, byListing map[*models.Listing]*boat) *boat {
+	l := *g[0]
+	for _, other := range g[1:] {
+		if l.Year == 0 {
+			l.Year = other.Year
+		}
+		if l.LengthM == nil && l.LengthFt == nil {
+			l.LengthM, l.LengthFt = other.LengthM, other.LengthFt
+		}
+		if l.DraftM == nil {
+			l.DraftM, l.DraftFt = other.DraftM, other.DraftFt
+		}
+		if l.DistanceKm == nil {
+			l.DistanceKm = other.DistanceKm
+		}
+		l.KeelType = cmp.Or(l.KeelType, other.KeelType)
+		l.Location = cmp.Or(l.Location, other.Location)
+		l.Country = cmp.Or(l.Country, other.Country)
+		l.Broker = cmp.Or(l.Broker, other.Broker)
+		if len(other.Description) > len(l.Description) {
+			l.Description = other.Description
+		}
+		if other.FirstSeen.Before(l.FirstSeen) {
+			l.FirstSeen = other.FirstSeen
+		}
+		if other.LastSeen.After(l.LastSeen) {
+			l.LastSeen = other.LastSeen
+		}
+	}
+	b := newBoat(&l)
+	b.Adverts = g
+	for _, other := range g {
+		o := byListing[other]
+		b.Type = cmp.Or(b.Type, o.Type)
+		b.nameText += o.nameText
+		b.fullText += o.fullText
+		b.place += o.place
+	}
+	return b
+}
+
+func (b *boat) on(source string) bool {
+	return slices.ContainsFunc(b.Adverts, func(l *models.Listing) bool { return l.Source == source })
+}
+
 type filter struct {
 	Name, Text, Place, Type, Source, Sort string
 	MinPrice, MaxPrice                    float64
@@ -140,7 +221,7 @@ func (f filter) match(b *boat, now time.Time) (ok, unsure bool) {
 	if !hasWords(b.nameText, f.Name) || !hasWords(b.fullText, f.Text) || !hasWords(b.place, f.Place) {
 		return false, false
 	}
-	if f.Source != "" && b.Source != f.Source {
+	if f.Source != "" && !b.on(f.Source) {
 		return false, false
 	}
 	if f.Days > 0 && now.Sub(b.FirstSeen).Hours() > f.Days*24 {

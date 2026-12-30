@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
@@ -13,6 +14,7 @@ import (
 
 	"boat-finder/internal/config"
 	"boat-finder/internal/database"
+	"boat-finder/internal/dedupe"
 	"boat-finder/internal/geocoding"
 	"boat-finder/internal/models"
 	"boat-finder/internal/notification"
@@ -38,6 +40,7 @@ func run() int {
 	since := flag.Duration("since", 0, "With -digest, only include boats first seen within this window (e.g. 72h)")
 	seed := flag.Bool("seed", false, "Run once, saving every boat and marking the matches as already notified without emailing them. For the first run after a source starts returning its whole back catalogue.")
 	drafts := flag.Int("drafts", 0, "Look up missing drafts on the boats' own pages, up to this many per site, then exit. Neither scrapes nor emails.")
+	try := flag.String("try", "", "Scrape this one site and write what it finds to stdout as JSON, then exit. Saves nothing and sends no email.")
 	flag.Parse()
 
 	if *showVersion {
@@ -50,6 +53,10 @@ func run() int {
 	if err != nil {
 		log.Printf("Failed to load configuration: %v", err)
 		return 1
+	}
+
+	if *try != "" {
+		return runTry(cfg, *try)
 	}
 
 	// Initialize database
@@ -144,6 +151,28 @@ func run() int {
 	}
 }
 
+// runTry scrapes a single site, enabled or not, without touching the database.
+func runTry(cfg *config.Config, site string) int {
+	cfg.Scraper.EnabledSites = []string{site}
+	mgr := scraper.NewManager(cfg)
+	defer mgr.Close()
+	listings, err := mgr.ScrapeAll(context.Background())
+	if err != nil {
+		log.Printf("Scraping %s: %v", site, err)
+		return 1
+	}
+	if mgr.IncompleteSources()[site] {
+		log.Printf("%s: the scrape did not reach the end", site)
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(listings); err != nil {
+		log.Printf("Writing listings: %v", err)
+		return 1
+	}
+	return 0
+}
+
 // searchCriteriaFrom builds the search criteria used to decide which boats are
 // worth emailing about.
 func searchCriteriaFrom(cfg *config.Config) *models.SearchCriteria {
@@ -199,10 +228,51 @@ func runDigest(db *database.DB, notifier *notification.Notifier, cfg *config.Con
 		matching = append(matching, listing)
 	}
 
+	matching, _, _ = onePerBoat(matching, matching)
+
 	notifier.NotifyInfo(fmt.Sprintf("%d of %d active listings match the search criteria", len(matching), len(listings)))
 	notifier.NotifyDigest(matching, window)
 
 	return 0
+}
+
+// onePerBoat reduces the listings about to be emailed to one for each boat.
+// Known is every active listing. Alerted are those left out because the same
+// boat has already been emailed from another site, and twins those left out in
+// favour of another listing in fresh.
+func onePerBoat(fresh, known []*models.Listing) (keep, alerted, twins []*models.Listing) {
+	groupOf := make(map[int64]int)
+	alreadySent := make(map[int]bool)
+	for n, group := range dedupe.Groups(known) {
+		for _, l := range group {
+			groupOf[l.ID] = n
+			if l.NotifiedAt != nil {
+				alreadySent[n] = true
+			}
+		}
+	}
+	taken := make(map[int]bool)
+	for _, l := range fresh {
+		n, ok := groupOf[l.ID]
+		switch {
+		case ok && l.NotifiedAt == nil && alreadySent[n]:
+			alerted = append(alerted, l)
+		case ok && taken[n]:
+			twins = append(twins, l)
+		default:
+			keep = append(keep, l)
+			taken[n] = taken[n] || ok
+		}
+	}
+	return keep, alerted, twins
+}
+
+func listingIDs(listings []*models.Listing) []int64 {
+	ids := make([]int64, 0, len(listings))
+	for _, l := range listings {
+		ids = append(ids, l.ID)
+	}
+	return ids
 }
 
 const (
@@ -387,6 +457,24 @@ func runScrape(ctx context.Context, scraperMgr *scraper.Manager, db *database.DB
 		notifier.NotifyError("Getting stats", err)
 	}
 
+	// A boat on several sites is emailed once. Its other adverts are recorded
+	// as notified too, so that they are not emailed if the prices later differ.
+	var twins []*models.Listing
+	if !seed && len(newListings) > 0 {
+		if known, err := db.GetAllActiveListings(); err != nil {
+			notifier.NotifyError("Loading listings to find duplicates", err)
+		} else {
+			var alerted []*models.Listing
+			newListings, alerted, twins = onePerBoat(newListings, known)
+			if len(alerted)+len(twins) > 0 {
+				notifier.NotifyInfo(fmt.Sprintf("Leaving out %d matching listing(s) for boats already emailed and %d listed twice", len(alerted), len(twins)))
+			}
+			if err := db.MarkNotified(listingIDs(alerted)); err != nil {
+				notifier.NotifyError("Recording listings of boats already emailed", err)
+			}
+		}
+	}
+
 	// The email shows the draft, so find it for these boats first.
 	if !seed {
 		readDrafts(ctx, db, notifier, cfg, newListings[:min(len(newListings), draftsBeforeEmail)])
@@ -396,19 +484,11 @@ func runScrape(ctx context.Context, scraperMgr *scraper.Manager, db *database.DB
 	// email has actually gone out.
 	if seed && len(newListings) > 0 {
 		notifier.NotifyInfo(fmt.Sprintf("Seeding: marking %d matching listings as notified without emailing them", len(newListings)))
-		ids := make([]int64, 0, len(newListings))
-		for _, listing := range newListings {
-			ids = append(ids, listing.ID)
-		}
-		if err := db.MarkNotified(ids); err != nil {
+		if err := db.MarkNotified(listingIDs(newListings)); err != nil {
 			notifier.NotifyError("Recording seeded listings", err)
 		}
 	} else if len(newListings) > 0 && notifier.NotifyNewListings(newListings) {
-		ids := make([]int64, 0, len(newListings))
-		for _, listing := range newListings {
-			ids = append(ids, listing.ID)
-		}
-		if err := db.MarkNotified(ids); err != nil {
+		if err := db.MarkNotified(listingIDs(append(newListings, twins...))); err != nil {
 			notifier.NotifyError("Recording notified listings", err)
 		}
 	}

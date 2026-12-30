@@ -222,6 +222,8 @@ func NewManager(cfg *config.Config) *Manager {
 		case "theyachtmarket":
 			// Behind Cloudflare, so it needs the browser - see theyachtmarket.go.
 			scraper = NewTheYachtMarketScraper(&cfg.Scraper)
+		case "abya":
+			scraper = NewABYAScraper(&cfg.Scraper)
 		case "moodyowners":
 			scraper = NewMoodyOwnersScraper(&cfg.Scraper)
 		case "hallbergrassyowners":
